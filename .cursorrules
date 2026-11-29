@@ -1,0 +1,10 @@
+This is a university Information Security project (CS-353, NUST).
+Project: Secure-Review, a client review portal for freelancers.
+Stack: Python, Flask, SQLite, HTML/CSS. Keep it simple, no extra frameworks.
+Two versions: v1 is deliberately insecure (for the "before" demo),
+v2 adds security. Ask which version I am working on if unclear.
+Security libraries: bcrypt, cryptography (AES-256-GCM), Flask-Limiter, Flask-WTF.
+Never hardcode keys; read them from .env with python-dotenv.
+Write short, clear code with comments explaining each security step in
+simple English. The students must be able to explain every line in a viva.
+Explain your changes briefly after making them.
