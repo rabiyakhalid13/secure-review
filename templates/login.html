@@ -12,7 +12,10 @@
       <input type="password" name="password" required>
       <button type="submit" style="width:100%;margin-top:4px">Sign in</button>
     </form>
-    <p class="muted" style="margin-top:18px">
+    <p class="muted" style="text-align:center;margin-top:14px">
+      <a href="{{ url_for('forgot_password') }}">Forgot your password?</a>
+    </p>
+    <p class="muted" style="margin-top:14px">
       Demo users — <b>rabiya</b> / <b>client1</b> / <b>admin</b> (password: <code>pass123</code>)
     </p>
     <p class="muted">Try the SQL-injection login: username = <code>' OR 1=1--</code></p>

@@ -62,16 +62,16 @@ def seed():
         return
     # VULNERABILITY #1: passwords stored in PLAINTEXT.
     users = [
-        ("rabiya", "pass123", "freelancer"),
-        ("talha", "pass123", "freelancer"),
-        ("client1", "pass123", "client"),
-        ("client2", "pass123", "client"),
-        ("admin", "pass123", "admin"),
+        ("rabiya", "rabiya@example.com", "pass123", "freelancer"),
+        ("talha", "talha@example.com", "pass123", "freelancer"),
+        ("client1", "client1@example.com", "pass123", "client"),
+        ("client2", "client2@example.com", "pass123", "client"),
+        ("admin", "admin@example.com", "pass123", "admin"),
     ]
-    for u, p, r in users:
+    for u, e, p, r in users:
         conn.execute(
-            "INSERT INTO users (username, password, role) VALUES (?, ?, ?)",
-            (u, p, r),
+            "INSERT INTO users (username, email, password, role) VALUES (?, ?, ?, ?)",
+            (u, e, p, r),
         )
     # one demo project + a file so the client has something to review
     fid = conn.execute("SELECT id FROM users WHERE username='rabiya'").fetchone()["id"]
@@ -98,17 +98,18 @@ def home():
 def register():
     if request.method == "POST":
         username = request.form["username"]
+        email = request.form["email"]
         password = request.form["password"]
         role = request.form["role"]
         conn = get_db()
         # VULNERABILITY #2: f-string SQL injection in registration.
         conn.execute(
-            f"INSERT INTO users (username, password, role) VALUES ('{username}', '{password}', '{role}')"
+            f"INSERT INTO users (username, email, password, role) VALUES ('{username}', '{email}', '{password}', '{role}')"
         )
         conn.commit()
         conn.close()
         audit(0, f"register:{username}")
-        flash("User registered (password stored in plaintext).", "info")
+        flash("User registered with email (password stored in plaintext).", "info")
         return redirect(url_for("login"))
     return render_template("register.html")
 
@@ -133,6 +134,27 @@ def login():
             return redirect(url_for("home"))
         flash("Invalid username or password.", "error")
     return render_template("login.html")
+
+
+@app.route("/forgot", methods=["GET", "POST"])
+def forgot_password():
+    """V1 'forgot password' — INSECURE: resets a password with NO verification.
+    It only asks for the username, so anyone can reset any account's password.
+    This demonstrates a real flaw; v2 would require email verification + hashing."""
+    if request.method == "POST":
+        username = request.form["username"]
+        new_password = request.form["new_password"]
+        conn = get_db()
+        # VULNERABILITY: f-string SQL injection + no identity verification.
+        conn.execute(
+            f"UPDATE users SET password = '{new_password}' WHERE username = '{username}'"
+        )
+        conn.commit()
+        conn.close()
+        audit(0, f"forgot_password:{username}")
+        flash(f"Password for '{username}' reset to your new one (no verification needed in v1).", "info")
+        return redirect(url_for("login"))
+    return render_template("forgot.html")
 
 
 @app.route("/logout")

@@ -16,6 +16,7 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
     username        TEXT UNIQUE NOT NULL,
+    email           TEXT,                   -- registration now includes email
     password        TEXT NOT NULL,
     role            TEXT NOT NULL CHECK (role IN ('freelancer', 'client', 'admin')),
     failed_attempts INTEGER DEFAULT 0,      -- used by lockout in v2
@@ -74,9 +75,13 @@ CREATE TABLE IF NOT EXISTS audit_log (
 
 
 def init_db():
-    """Create all tables if they do not exist yet."""
+    """Create all tables if they do not exist yet, and run lightweight migrations."""
     conn = get_db()
     conn.executescript(SCHEMA)
+    # Migration: add the email column to existing users tables (v1 earlier builds).
+    cols = [r["name"] for r in conn.execute("PRAGMA table_info(users)").fetchall()]
+    if "email" not in cols:
+        conn.execute("ALTER TABLE users ADD COLUMN email TEXT")
     conn.commit()
     conn.close()
 
