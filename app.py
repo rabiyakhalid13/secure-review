@@ -396,25 +396,32 @@ def approve(vid):
     u = current_user()
     if not u:
         return redirect(url_for("login"))
-    status = request.form["status"]
+    # Either a decision (approved / changes_requested) OR a comment, or both.
+    status = request.form.get("status", "").strip()
     text = request.form.get("text", "").strip()
+    if not status and not text:
+        flash("Add a comment or pick a decision first.", "error")
+        return redirect(url_for("project_detail", pid=_pid_of_version(vid)))
     conn = get_db()
-    # V1: the LATEST decision REPLACES the previous one for this version, so a
-    # client can approve then request changes without stacking both. Plain status,
-    # no binding to file bytes. The changes description is stored as a comment.
-    conn.execute("DELETE FROM approvals WHERE version_id=?", (vid,))
-    conn.execute(
-        "INSERT INTO approvals (version_id, client_id, status) VALUES (?, ?, ?)",
-        (vid, u["id"], status),
-    )
+    if status:
+        # V1: the LATEST decision REPLACES the previous one for this version, so a
+        # client can approve then request changes without stacking both. Plain
+        # status, no binding to file bytes.
+        conn.execute("DELETE FROM approvals WHERE version_id=?", (vid,))
+        conn.execute(
+            "INSERT INTO approvals (version_id, client_id, status) VALUES (?, ?, ?)",
+            (vid, u["id"], status),
+        )
     if text:
+        # A comment can be submitted alone, or together with a decision.
         conn.execute(
             "INSERT INTO comments (version_id, user_id, text) VALUES (?, ?, ?)",
             (vid, u["id"], text),
         )
     conn.commit()
     conn.close()
-    audit(u["id"], f"approve:{vid}:{status}")
+    action = f"approve:{vid}:{status}" if status else f"comment:{vid}"
+    audit(u["id"], action)
     return redirect(url_for("project_detail", pid=_pid_of_version(vid)))
 
 

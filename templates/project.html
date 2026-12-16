@@ -44,85 +44,85 @@
       </div>
 
       {% for v in f['versions'] %}
-      <div style="border-left:3px solid var(--primary);padding:10px 12px;margin-bottom:10px;background:#fff;border-radius:0 8px 8px 0">
+      <div style="border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:12px;background:#fff">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
           <span class="pill">Version {{ v['version_no'] }}</span>
           <a class="btn btn-sm" href="{{ url_for('download', fid=f['id'], v=v['version_no']) }}">⬇ Download v{{ v['version_no'] }}</a>
         </div>
 
-        {# ---- Approvals shown to everyone (review trail) ---- #}
+        {# ---- Current decision banner: prominent, visible to ALL roles ---- #}
         {% if v['approvals'] %}
-        <div style="margin-bottom:8px">
-          {% for a in v['approvals'] %}
-          <span class="pill" style="background:{% if a['status'] == 'approved' %}#ecfdf5;color:#065f46{% else %}#fffbeb;color:#92400e{% endif %};border:1px solid {% if a['status'] == 'approved' %}#a7f3d0{% else %}#fde68a{% endif %}">
-            {{ '✅ Approved' if a['status'] == 'approved' else '🔁 Requested changes' }} by {{ a['username'] }} · {{ a['time'] }}
-          </span>
+          {% set a = v['approvals'][-1] %}
+          <div style="display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:8px;margin-bottom:8px;font-weight:600;font-size:14px;background:{% if a['status'] == 'approved' %}#ecfdf5;color:#065f46;border:1px solid #a7f3d0{% else %}#fffbeb;color:#92400e;border:1px solid #fde68a{% endif %}">
+            <span style="font-size:16px">{% if a['status'] == 'approved' %}✅{% else %}🔁{% endif %}</span>
+            {% if a['status'] == 'approved' %}Approved{% else %}Changes requested{% endif %}
+            <span style="font-weight:400;color:var(--muted);font-size:12px">by {{ a['username'] }} · {{ a['time'] }}</span>
+          </div>
+        {% else %}
+          <div style="padding:8px 12px;border-radius:8px;margin-bottom:8px;font-size:13px;background:#f1f5f9;color:var(--muted);border:1px dashed var(--border)">⏳ No decision yet — awaiting client review.</div>
+        {% endif %}
+
+        {# ---- Comments: visible to ALL roles (freelancer sees client feedback) ---- #}
+        {% if v['comments'] %}
+        <div style="margin-bottom:4px">
+          {% for c in v['comments'] %}
+          <div style="font-size:13px;padding:7px 10px;background:#f8fafc;border-radius:8px;margin-bottom:5px;border-left:3px solid var(--primary-light)">
+            <div><b>{{ c['username'] }}</b> <span class="muted" style="font-size:11px">{{ c['created_at'] }}</span></div>
+            <div style="margin-top:2px">{{ c['text'] }}</div>
+          </div>
           {% endfor %}
         </div>
         {% endif %}
 
-        {# ---- Existing comments shown to everyone ---- #}
-        {% for c in v['comments'] %}
-        <div style="font-size:13px;padding:6px 10px;background:#f8fafc;border-radius:8px;margin-bottom:4px">
-          <b>{{ c['username'] }}</b>
-          <span class="muted" style="margin-left:6px">{{ c['created_at'] }}</span>
-          <div style="margin-top:2px">{{ c['text'] }}</div>
-        </div>
-        {% endfor %}
-
-        {# ---- Client review actions: one smooth form with toggle + conditional box ---- #}
+        {# ---- Client review actions: always-visible comment box + optional decision ---- #}
         {% if user['role'] == 'client' %}
         <form method="post" action="{{ url_for('approve', vid=v['id']) }}"
-              onsubmit="return checkReview(this)" style="margin-top:8px;padding:10px;background:#f8fafc;border-radius:10px">
-          <input type="hidden" name="status" id="status-{{ v['id'] }}" value="">
+              onsubmit="return checkReview(this, {{ v['id'] }})" style="margin-top:8px;padding:10px;background:#f8fafc;border-radius:8px">
+          <label style="font-size:13px;font-weight:600;color:var(--muted);display:block;margin-bottom:4px">💬 Comment (optional)</label>
+          <textarea name="text" rows="2" id="text-{{ v['id'] }}"
+                    placeholder="Write a comment, describe changes, or leave blank to just decide…"
+                    style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-family:inherit;font-size:14px;resize:vertical"></textarea>
+
+          <label style="font-size:13px;font-weight:600;color:var(--muted);display:block;margin-top:8px;margin-bottom:4px">Decision (optional)</label>
           <div style="display:flex;gap:8px;align-items:center">
             <button type="button" class="btn btn-sm" id="btn-approve-{{ v['id'] }}"
                     onclick="pickReview({{ v['id'] }}, 'approved', this)"
-                    style="background:var(--success);color:#fff">✅ Approve</button>
+                    style="background:#fff;color:var(--success);border:1px solid var(--success)">✅ Approve</button>
             <button type="button" class="btn btn-sm" id="btn-changes-{{ v['id'] }}"
                     onclick="pickReview({{ v['id'] }}, 'changes_requested', this)"
                     style="background:#fff;color:var(--warning);border:1px solid var(--warning)">🔁 Request Changes</button>
           </div>
-          <textarea name="text" id="text-{{ v['id'] }}" rows="2"
-                    placeholder="Describe the changes you need…" required
-                    style="display:none;width:100%;box-sizing:border-box;margin-top:8px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-family:inherit;font-size:14px;resize:vertical"></textarea>
+          <input type="hidden" name="status" id="status-{{ v['id'] }}" value="">
+
           <div style="margin-top:8px">
-            <button type="submit" class="btn btn-sm">Submit review</button>
+            <button type="submit" class="btn btn-sm">Submit</button>
             <span class="muted" id="hint-{{ v['id'] }}" style="margin-left:8px;font-size:12px"></span>
           </div>
         </form>
         <script>
-          function pickReview(vid, status, btn) {
+          function pickReview(vid, status) {
             var st = document.getElementById('status-' + vid);
-            var ta = document.getElementById('text-' + vid);
             var hint = document.getElementById('hint-' + vid);
             var aBtn = document.getElementById('btn-approve-' + vid);
             var cBtn = document.getElementById('btn-changes-' + vid);
             st.value = status;
             if (status === 'changes_requested') {
-              ta.style.display = 'block';
-              ta.focus();
-              cBtn.style.background = 'var(--warning)'; cBtn.style.color = '#fff';
+              cBtn.style.background = 'var(--warning)'; cBtn.style.color = '#fff'; cBtn.style.border = 'none';
               aBtn.style.background = '#fff'; aBtn.style.color = 'var(--success)'; aBtn.style.border = '1px solid var(--success)';
-              hint.textContent = 'Describe the changes, then submit.';
+              hint.textContent = 'Changes requested — add a comment too if you like.';
             } else {
-              ta.style.display = 'none';
-              cBtn.style.background = '#fff'; cBtn.style.color = 'var(--warning)'; cBtn.style.border = '1px solid var(--warning)';
               aBtn.style.background = 'var(--success)'; aBtn.style.color = '#fff'; aBtn.style.border = 'none';
-              hint.textContent = 'Click Submit review to approve.';
+              cBtn.style.background = '#fff'; cBtn.style.color = 'var(--warning)'; cBtn.style.border = '1px solid var(--warning)';
+              hint.textContent = 'Approved — add a comment too if you like.';
             }
           }
-          function checkReview(form) {
-            var vid = form.id.split('-')[2] || '';
-            // fallback: read from the hidden input's id
-            var st = form.querySelector('input[name="status"]');
-            if (!st.value) {
-              alert('Please choose Approve or Request Changes first.');
+          function checkReview(form, vid) {
+            var st = document.getElementById('status-' + vid);
+            var ta = document.getElementById('text-' + vid);
+            var hasComment = ta.value.trim().length > 0;
+            if (!st.value && !hasComment) {
+              alert('Add a comment or pick Approve / Request Changes first.');
               return false;
-            }
-            if (st.value === 'changes_requested') {
-              var ta = form.querySelector('textarea[name="text"]');
-              if (!ta.value.trim()) { alert('Please describe the changes you need.'); return false; }
             }
             return true;
           }
