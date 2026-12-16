@@ -213,12 +213,80 @@ def project_detail(pid):
         "FROM projects p JOIN users u ON u.id=p.freelancer_id "
         "JOIN users c ON c.id=p.client_id WHERE p.id=?", (pid,)
     ).fetchone()
+    if not proj:
+        conn.close()
+        return "Project not found.", 404
     files = conn.execute(
         "SELECT f.*, (SELECT MAX(version_no) FROM file_versions fv WHERE fv.file_id=f.id) AS max_ver "
         "FROM files f WHERE project_id=?", (pid,)
     ).fetchall()
     conn.close()
     return render_template("project.html", user=u, project=proj, files=files)
+
+
+# ---------------- freelancer: upload a brand-new file to a project ----------------
+@app.route("/projects/<int:pid>/file", methods=["POST"])
+def upload_new_file(pid):
+    u = current_user()
+    if not u:
+        return redirect(url_for("login"))
+    f = request.files["file"]
+    # VULNERABILITY #4: saved with ORIGINAL name, unencrypted and unhashed.
+    save_path = os.path.join(app.config["UPLOAD_FOLDER"], f.filename)
+    f.save(save_path)
+    conn = get_db()
+    # VULNERABILITY #2: f-string SQL injection when creating the file row.
+    conn.execute(
+        f"INSERT INTO files (project_id, name) VALUES ({pid}, '{f.filename}')"
+    )
+    fid = conn.execute("SELECT last_insert_rowid() AS id").fetchone()["id"]
+    conn.execute(
+        "INSERT INTO file_versions (file_id, version_no, stored_name) VALUES (?, 1, ?)",
+        (fid, f.filename),
+    )
+    conn.commit()
+    conn.close()
+    audit(u["id"], f"upload_file:{f.filename}")
+    flash(f"File '{f.filename}' added to this project.", "success")
+    return redirect(url_for("project_detail", pid=pid))
+
+
+# ---------------- freelancer: delete their own project ----------------
+@app.route("/projects/<int:pid>/delete", methods=["POST"])
+def delete_project(pid):
+    u = current_user()
+    if not u:
+        return redirect(url_for("login"))
+    conn = get_db()
+    proj = conn.execute("SELECT * FROM projects WHERE id=?", (pid,)).fetchone()
+    if not proj:
+        conn.close()
+        flash("Project not found.", "error")
+        return redirect(url_for("projects"))
+    if u["role"] != "freelancer":
+        conn.close()
+        flash("Only freelancers can delete projects.", "error")
+        return redirect(url_for("project_detail", pid=pid))
+    # VULNERABILITY: no strict ownership check in v1 — any freelancer can delete
+    # any project. v2 would verify proj['freelancer_id'] == u['id'].
+    # Delete dependent rows first (foreign keys are enforced).
+    fids = [r["id"] for r in conn.execute(
+        "SELECT id FROM files WHERE project_id=?", (pid,)).fetchall()]
+    if fids:
+        marks = ",".join("?" for _ in fids)
+        conn.execute(f"DELETE FROM comments WHERE version_id IN "
+                     f"(SELECT id FROM file_versions WHERE file_id IN ({marks}))", fids)
+        conn.execute(f"DELETE FROM approvals WHERE version_id IN "
+                     f"(SELECT id FROM file_versions WHERE file_id IN ({marks}))", fids)
+        conn.execute(f"DELETE FROM file_versions WHERE file_id IN ({marks})", fids)
+        conn.execute(f"DELETE FROM files WHERE id IN ({marks})", fids)
+    # VULNERABILITY #2: f-string SQL for the delete itself.
+    conn.execute(f"DELETE FROM projects WHERE id = {pid}")
+    conn.commit()
+    conn.close()
+    audit(u["id"], f"delete_project:{pid}")
+    flash("Project deleted.", "success")
+    return redirect(url_for("projects"))
 
 
 # ---------------- freelancer: upload a new version ----------------
