@@ -1,7 +1,9 @@
 {% extends "base.html" %}
+{% block title %}Secure-Review · New Project{% endblock %}
 {% block content %}
-<div class="card">
-  <h2>New Project</h2>
+<div class="card" style="max-width:520px;margin:0 auto">
+  <h2>➕ New Project</h2>
+  <p class="muted" style="margin-bottom:18px">Create a project and assign it to a client.</p>
   <form method="post">
     <label>Project title</label>
     <input type="text" name="title" required>
@@ -11,7 +13,8 @@
         <option value="{{ c['id'] }}">{{ c['username'] }}</option>
       {% endfor %}
     </select>
-    <button type="submit">Create</button>
+    <button type="submit" style="width:100%;margin-top:4px">Create project</button>
+    <a class="btn btn-secondary" href="{{ url_for('projects') }}" style="margin-top:10px">Cancel</a>
   </form>
 </div>
 {% endblock %}

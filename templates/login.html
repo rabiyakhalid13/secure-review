@@ -1,15 +1,22 @@
 {% extends "base.html" %}
+{% block title %}Secure-Review · Login{% endblock %}
 {% block content %}
-<div class="card">
-  <h2>Login</h2>
-  <form method="post">
-    <label>Username</label>
-    <input type="text" name="username" required>
-    <label>Password</label>
-    <input type="password" name="password" required>
-    <button type="submit">Login</button>
-  </form>
-  <p class="muted">Demo users: rabiya/pass123 (freelancer), client1/pass123 (client), admin/pass123 (admin)</p>
-  <p class="muted">Try the SQL-injection login: username = <code>' OR 1=1--</code></p>
+<div style="max-width:420px;margin:40px auto">
+  <div class="card">
+    <h2>🔐 Sign in</h2>
+    <p class="muted" style="margin-bottom:18px">Welcome back. Enter your credentials to continue.</p>
+    <form method="post">
+      <label>Username</label>
+      <input type="text" name="username" required autofocus>
+      <label>Password</label>
+      <input type="password" name="password" required>
+      <button type="submit" style="width:100%;margin-top:4px">Sign in</button>
+    </form>
+    <p class="muted" style="margin-top:18px">
+      Demo users — <b>rabiya</b> / <b>client1</b> / <b>admin</b> (password: <code>pass123</code>)
+    </p>
+    <p class="muted">Try the SQL-injection login: username = <code>' OR 1=1--</code></p>
+    <p class="muted" style="margin-top:12px">No account? <a href="{{ url_for('register') }}">Register</a></p>
+  </div>
 </div>
 {% endblock %}

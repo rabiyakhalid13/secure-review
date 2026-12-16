@@ -1,21 +1,28 @@
 {% extends "base.html" %}
+{% block title %}Secure-Review · Projects{% endblock %}
 {% block content %}
 <div class="card">
-  <h2>Projects</h2>
-  {% if user['role'] == 'freelancer' %}
-    <p><a class="btn" href="{{ url_for('new_project') }}">+ New Project</a></p>
-  {% endif %}
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <h2>📂 Projects</h2>
+    {% if user['role'] == 'freelancer' %}
+      <a class="btn" href="{{ url_for('new_project') }}">+ New Project</a>
+    {% endif %}
+  </div>
+  {% if projects %}
   <table>
-    <tr><th>ID</th><th>Title</th><th>Freelancer</th><th>Client</th><th></th></tr>
+    <tr><th>#</th><th>Title</th><th>Freelancer</th><th>Client</th><th></th></tr>
     {% for p in projects %}
     <tr>
-      <td>{{ p['id'] }}</td>
-      <td>{{ p['title'] }}</td>
+      <td><span class="pill">ID {{ p['id'] }}</span></td>
+      <td><b>{{ p['title'] }}</b></td>
       <td>{{ p['freelancer'] }}</td>
       <td>{{ p['client'] }}</td>
-      <td><a class="btn" href="{{ url_for('project_detail', pid=p['id']) }}">Open</a></td>
+      <td><a class="btn btn-sm btn-secondary" href="{{ url_for('project_detail', pid=p['id']) }}">Open →</a></td>
     </tr>
     {% endfor %}
   </table>
+  {% else %}
+    <p class="muted">No projects yet.</p>
+  {% endif %}
 </div>
 {% endblock %}

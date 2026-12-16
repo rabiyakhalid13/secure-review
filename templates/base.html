@@ -3,40 +3,166 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Secure-Review</title>
+  <title>{% block title %}Secure-Review{% endblock %}</title>
   <style>
-    * { box-sizing: border-box; }
-    body { font-family: Calibri, Arial, sans-serif; margin: 0; background: #f4f6f9; color: #222; }
-    header { background: #2c3e50; color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; }
-    header h1 { margin: 0; font-size: 20px; }
-    header nav a { color: #fff; margin-left: 16px; text-decoration: none; font-size: 14px; }
-    header nav a:hover { text-decoration: underline; }
-    .role { background: #e67e22; border-radius: 4px; padding: 2px 8px; font-size: 12px; }
-    main { max-width: 900px; margin: 24px auto; padding: 0 16px; }
-    .card { background: #fff; border-radius: 8px; padding: 20px; box-shadow: 0 1px 4px rgba(0,0,0,.08); margin-bottom: 16px; }
-    .card h2 { margin-top: 0; }
+    /* ============ DESIGN SYSTEM ============ */
+    :root {
+      --primary: #6366f1;
+      --primary-dark: #4f46e5;
+      --primary-light: #818cf8;
+      --accent: #ec4899;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --danger: #ef4444;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --radius: 14px;
+      --shadow: 0 4px 20px rgba(30,41,59,.08);
+      --shadow-lg: 0 10px 40px rgba(30,41,59,.12);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+    a { color: var(--primary-dark); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* ============ HEADER ============ */
+    header {
+      background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #ec4899 100%);
+      color: #fff;
+      padding: 16px 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 4px 20px rgba(99,102,241,.25);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    header .brand { display: flex; align-items: center; gap: 12px; }
+    header .logo {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: rgba(255,255,255,.2);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px; backdrop-filter: blur(4px);
+    }
+    header h1 { font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
+    header nav { display: flex; align-items: center; gap: 6px; }
+    header nav a {
+      color: rgba(255,255,255,.9);
+      padding: 8px 14px; border-radius: 8px; font-size: 14px; font-weight: 500;
+      transition: background .15s;
+    }
+    header nav a:hover { background: rgba(255,255,255,.18); text-decoration: none; }
+    .role-badge {
+      background: rgba(255,255,255,.25);
+      color: #fff; border-radius: 20px; padding: 4px 14px;
+      font-size: 12px; font-weight: 600; text-transform: capitalize;
+      border: 1px solid rgba(255,255,255,.3);
+    }
+
+    /* ============ LAYOUT ============ */
+    main { max-width: 1000px; margin: 32px auto; padding: 0 20px; }
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 28px;
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+      border: 1px solid var(--border);
+    }
+    .card h2 { margin-bottom: 14px; font-size: 20px; letter-spacing: -.2px; }
+    .card h2 .ic { margin-right: 8px; }
+
+    /* ============ HERO ============ */
+    .hero {
+      background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 60%, #ec4899 100%);
+      color: #fff; border-radius: var(--radius);
+      padding: 44px 36px; margin-bottom: 24px; box-shadow: var(--shadow-lg);
+      position: relative; overflow: hidden;
+    }
+    .hero::after {
+      content: ""; position: absolute; right: -40px; top: -40px;
+      width: 220px; height: 220px; border-radius: 50%;
+      background: rgba(255,255,255,.1);
+    }
+    .hero h2 { font-size: 30px; margin-bottom: 10px; letter-spacing: -.5px; }
+    .hero p { font-size: 16px; opacity: .95; max-width: 560px; }
+    .hero .cta { margin-top: 22px; display: flex; gap: 12px; flex-wrap: wrap; }
+    .hero .btn { background: #fff; color: var(--primary-dark); }
+    .hero .btn:hover { background: #f1f5f9; }
+    .hero .btn.outline { background: transparent; color: #fff; border: 2px solid rgba(255,255,255,.6); }
+    .hero .btn.outline:hover { background: rgba(255,255,255,.15); }
+
+    /* ============ BUTTONS ============ */
+    .btn, button {
+      background: var(--primary); color: #fff; border: none;
+      padding: 11px 22px; border-radius: 10px; cursor: pointer;
+      font-size: 14px; font-weight: 600; font-family: inherit;
+      display: inline-block; transition: all .15s; box-shadow: 0 2px 8px rgba(99,102,241,.3);
+    }
+    .btn:hover, button:hover { background: var(--primary-dark); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(99,102,241,.4); }
+    .btn-secondary { background: #fff; color: var(--primary-dark); border: 1px solid var(--border); box-shadow: none; }
+    .btn-secondary:hover { background: #f8fafc; }
+    .btn-danger { background: var(--danger); box-shadow: 0 2px 8px rgba(239,68,68,.3); }
+    .btn-danger:hover { background: #dc2626; }
+    .btn-sm { padding: 6px 14px; font-size: 13px; }
+
+    /* ============ FORMS ============ */
+    label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
     input[type=text], input[type=password], input[type=number], select, textarea {
-      width: 100%; padding: 8px; margin: 6px 0 12px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px; }
-    button, .btn { background: #2980b9; color: #fff; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-size: 14px; text-decoration: none; display: inline-block; }
-    button:hover, .btn:hover { background: #1f6390; }
-    .btn-danger { background: #c0392b; }
-    .flash { padding: 10px 14px; border-radius: 4px; margin-bottom: 12px; }
-    .flash.success { background: #d5f5e3; color: #145a32; }
-    .flash.error { background: #fadbd8; color: #922b21; }
-    .flash.info { background: #d6eaf8; color: #1a5276; }
-    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; font-size: 14px; }
-    th { background: #ecf0f1; }
-    .warn { background: #fff3cd; border-left: 4px solid #f0ad4e; padding: 10px 14px; border-radius: 4px; }
-    .muted { color: #777; font-size: 13px; }
+      width: 100%; padding: 12px 14px; margin-bottom: 16px;
+      border: 1px solid var(--border); border-radius: 10px; font-size: 14px;
+      font-family: inherit; background: #fff; transition: border .15s, box-shadow .15s;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none; border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(99,102,241,.15);
+    }
+    textarea { resize: vertical; min-height: 70px; }
+
+    /* ============ TABLES ============ */
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th { background: #f8fafc; text-align: left; padding: 12px 14px; font-size: 12px;
+      text-transform: uppercase; letter-spacing: .5px; color: var(--muted);
+      border-bottom: 2px solid var(--border); }
+    td { padding: 13px 14px; border-bottom: 1px solid var(--border); font-size: 14px; }
+    tr:hover td { background: #fafbff; }
+
+    /* ============ FLASH ============ */
+    .flash { padding: 13px 18px; border-radius: 10px; margin-bottom: 16px; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 10px; }
+    .flash.success { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+    .flash.error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+    .flash.info { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+
+    /* ============ MISC ============ */
+    .muted { color: var(--muted); font-size: 13px; }
+    .warn { background: #fffbeb; border-left: 4px solid var(--warning); padding: 14px 18px; border-radius: 8px; font-size: 14px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .stat-row { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 8px; }
+    .pill { display: inline-block; padding: 3px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; background: #eef2ff; color: var(--primary-dark); margin: 2px; }
+    .versions a { display: inline-block; margin: 2px; padding: 3px 10px; background: #eef2ff; color: var(--primary-dark); border-radius: 8px; font-size: 12px; font-weight: 600; }
+    .versions a:hover { background: var(--primary); color: #fff; text-decoration: none; }
+    @media (max-width: 640px) { .grid-2 { grid-template-columns: 1fr; } header { flex-direction: column; gap: 10px; } }
   </style>
 </head>
 <body>
   <header>
-    <h1>Secure-Review</h1>
+    <div class="brand">
+      <div class="logo">📋</div>
+      <h1>Secure-Review</h1>
+    </div>
     <nav>
       {% if user %}
-        <span class="role">{{ user['role'] }}</span>
+        <span class="role-badge">{{ user['role'] }}</span>
         <a href="{{ url_for('home') }}">Home</a>
         {% if user['role'] == 'freelancer' %}
           <a href="{{ url_for('projects') }}">Projects</a>
@@ -44,7 +170,7 @@
         {% if user['role'] == 'admin' %}
           <a href="{{ url_for('admin') }}">Admin</a>
         {% endif %}
-        <a href="{{ url_for('logout') }}">Logout ({{ user['username'] }})</a>
+        <a href="{{ url_for('logout') }}">Logout · {{ user['username'] }}</a>
       {% else %}
         <a href="{{ url_for('login') }}">Login</a>
         <a href="{{ url_for('register') }}">Register</a>

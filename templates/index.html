@@ -1,27 +1,49 @@
 {% extends "base.html" %}
+{% block title %}Secure-Review · Home{% endblock %}
 {% block content %}
-<div class="card">
-  <h2>Secure-Review — Client Review &amp; Approval Portal</h2>
-  {% if user %}
-    <p>You are signed in as <b>{{ user['username'] }}</b> ({{ user['role'] }}).</p>
+{% if user %}
+<div class="hero" style="padding:32px 36px">
+  <h2>Welcome back, {{ user['username'] }} 👋</h2>
+  <p>You are signed in as a <b style="text-transform:capitalize">{{ user['role'] }}</b>.</p>
+  <div class="cta">
     {% if user['role'] == 'freelancer' %}
-      <p><a class="btn" href="{{ url_for('new_project') }}">+ New Project</a>
-         <a class="btn" href="{{ url_for('projects') }}">View Projects</a></p>
+      <a class="btn" href="{{ url_for('new_project') }}">+ New Project</a>
+      <a class="btn outline" href="{{ url_for('projects') }}">My Projects</a>
     {% elif user['role'] == 'client' %}
-      <p>Visit your assigned projects to review drafts and approve versions.</p>
+      <a class="btn" href="{{ url_for('projects') }}">Review your drafts</a>
     {% else %}
-      <p><a class="btn" href="{{ url_for('admin') }}">Open Admin Panel</a></p>
+      <a class="btn" href="{{ url_for('admin') }}">Open Admin Panel</a>
     {% endif %}
-  {% else %}
-    <p>A portal where freelancers share reviewable drafts with an assigned client and
-       record tamper-evident approvals.</p>
-    <p><a class="btn" href="{{ url_for('login') }}">Login</a>
-       <a class="btn" href="{{ url_for('register') }}">Register</a></p>
-    <div class="warn">
-      <b>V1 note:</b> this baseline version has <b>no security</b> — plaintext
-      passwords, SQL injection, and no ownership checks. Used only to demonstrate
-      attacks before the v2 fixes.
-    </div>
-  {% endif %}
+  </div>
 </div>
+<div class="card">
+  <h2>🔒 Project Overview</h2>
+  <p class="muted">Secure-Review lets freelancers share reviewable draft files with an assigned client and record Approve / Request-Changes decisions. This is the <b>v1 baseline</b> build.</p>
+</div>
+{% else %}
+<div class="hero">
+  <h2>Secure Client Review &amp; Approval Portal</h2>
+  <p>A portal where freelancers share reviewable draft files (video, image, PDF) with an assigned client — and every approval is recorded. Pick a role to explore the system.</p>
+  <div class="cta">
+    <a class="btn" href="{{ url_for('login') }}">Login</a>
+    <a class="btn outline" href="{{ url_for('register') }}">Create an account</a>
+  </div>
+</div>
+<div class="grid-2">
+  <div class="card">
+    <h2>👤 Freelancer</h2>
+    <p class="muted">Create a project, assign a client, and upload draft files with full version history.</p>
+  </div>
+  <div class="card">
+    <h2>✅ Client</h2>
+    <p class="muted">View only the files assigned to you, leave comments, and Approve or Request Changes.</p>
+  </div>
+</div>
+<div class="card">
+  <div class="warn">
+    <b>⚠ V1 baseline note:</b> this version has <b>no security</b> — plaintext passwords, SQL injection,
+    and no ownership checks. It is used only to demonstrate attacks before the v2 fixes are applied.
+  </div>
+</div>
+{% endif %}
 {% endblock %}
