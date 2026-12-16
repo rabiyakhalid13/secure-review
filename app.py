@@ -1,16 +1,345 @@
+"""
+SECURE-REVIEW  ·  V1  (deliberately INSECURE baseline)
+=======================================================
+This is the "before" version. It is a FULLY WORKING website but contains the
+vulnerabilities listed in the project plan, so attacks can be demonstrated:
+
+  1. Plaintext passwords stored in the DB (no hashing).
+  2. f-string SQL queries  -> SQL injection.
+  3. No ownership / assignment check on file download (IDOR).
+  4. Files stored unencrypted and unhashed on disk.
+  5. No lockout, no rate limiting.
+  6. Audit log is a plain editable table (no tamper-evidence).
+
+V2 (added later) fixes these one at a time. Do NOT use v1 as a real product.
+"""
 import os
+from datetime import datetime
 from dotenv import load_dotenv
-from flask import Flask,render_template
-from db import init_db
+from flask import Flask, render_template, request, redirect, url_for, session, send_file, flash
+from db import init_db, get_db
 
 load_dotenv()
 app = Flask(__name__)
-app.secret_key = os.getenv("SECRET_KEY")
-init_db();
+app.secret_key = os.getenv("SECRET_KEY", "dev-secret-key-v1")
+app.config["UPLOAD_FOLDER"] = os.path.join(os.path.dirname(__file__), "uploads")
+os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
 
+init_db()
+
+
+# ---------------------------------------------------------------- helpers
+def current_user():
+    """Return the logged-in user row, or None. V1: trusts the session only."""
+    uid = session.get("user_id")
+    if uid is None:
+        return None
+    conn = get_db()
+    # VULNERABILITY #2: f-string SQL injection here.
+    row = conn.execute(
+        f"SELECT * FROM users WHERE id = {uid}"
+    ).fetchone()
+    conn.close()
+    return row
+
+
+def audit(user_id, action):
+    """V1: plain audit log. No hash chain, so rows are freely editable."""
+    conn = get_db()
+    conn.execute(
+        "INSERT INTO audit_log (user_id, action, time) VALUES (?, ?, ?)",
+        (user_id, action, datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+    )
+    conn.commit()
+    conn.close()
+
+
+def seed():
+    """Create demo users on first run so the app is usable immediately."""
+    conn = get_db()
+    if conn.execute("SELECT COUNT(*) c FROM users").fetchone()["c"] > 0:
+        conn.close()
+        return
+    # VULNERABILITY #1: passwords stored in PLAINTEXT.
+    users = [
+        ("rabiya", "pass123", "freelancer"),
+        ("talha", "pass123", "freelancer"),
+        ("client1", "pass123", "client"),
+        ("client2", "pass123", "client"),
+        ("admin", "pass123", "admin"),
+    ]
+    for u, p, r in users:
+        conn.execute(
+            "INSERT INTO users (username, password, role) VALUES (?, ?, ?)",
+            (u, p, r),
+        )
+    # one demo project + a file so the client has something to review
+    fid = conn.execute("SELECT id FROM users WHERE username='rabiya'").fetchone()["id"]
+    cid = conn.execute("SELECT id FROM users WHERE username='client1'").fetchone()["id"]
+    conn.execute(
+        "INSERT INTO projects (title, freelancer_id, client_id) VALUES (?, ?, ?)",
+        ("Logo Redesign", fid, cid),
+    )
+    conn.commit()
+    conn.close()
+
+
+seed()
+
+
+# ---------------------------------------------------------------- routes
 @app.route("/")
 def home():
-    return render_template("index.html")
+    u = current_user()
+    return render_template("index.html", user=u)
+
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if request.method == "POST":
+        username = request.form["username"]
+        password = request.form["password"]
+        role = request.form["role"]
+        conn = get_db()
+        # VULNERABILITY #2: f-string SQL injection in registration.
+        conn.execute(
+            f"INSERT INTO users (username, password, role) VALUES ('{username}', '{password}', '{role}')"
+        )
+        conn.commit()
+        conn.close()
+        audit(0, f"register:{username}")
+        flash("User registered (password stored in plaintext).", "info")
+        return redirect(url_for("login"))
+    return render_template("register.html")
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        username = request.form["username"]
+        password = request.form["password"]
+        conn = get_db()
+        # VULNERABILITY #2: f-string SQL injection in login.
+        # Attack:  username = ' OR 1=1--   logs in as the FIRST user.
+        row = conn.execute(
+            f"SELECT * FROM users WHERE username = '{username}'"
+        ).fetchone()
+        conn.close()
+        # VULNERABILITY #1: plaintext password comparison.
+        if row and row["password"] == password:
+            session["user_id"] = row["id"]
+            audit(row["id"], f"login:{username}")
+            flash(f"Welcome, {username}.", "success")
+            return redirect(url_for("home"))
+        flash("Invalid username or password.", "error")
+    return render_template("login.html")
+
+
+@app.route("/logout")
+def logout():
+    session.pop("user_id", None)
+    return redirect(url_for("home"))
+
+
+# ---------------- freelancer: projects ----------------
+@app.route("/projects")
+def projects():
+    u = current_user()
+    if not u:
+        return redirect(url_for("login"))
+    conn = get_db()
+    rows = conn.execute(
+        "SELECT p.*, u.username AS freelancer, c.username AS client "
+        "FROM projects p JOIN users u ON u.id=p.freelancer_id "
+        "JOIN users c ON c.id=p.client_id"
+    ).fetchall()
+    conn.close()
+    return render_template("projects.html", user=u, projects=rows)
+
+
+@app.route("/projects/new", methods=["GET", "POST"])
+def new_project():
+    u = current_user()
+    if not u or u["role"] != "freelancer":
+        return redirect(url_for("home"))
+    if request.method == "POST":
+        title = request.form["title"]
+        client_id = request.form["client_id"]
+        conn = get_db()
+        conn.execute(
+            "INSERT INTO projects (title, freelancer_id, client_id) VALUES (?, ?, ?)",
+            (title, u["id"], client_id),
+        )
+        conn.commit()
+        conn.close()
+        audit(u["id"], f"create_project:{title}")
+        return redirect(url_for("projects"))
+    conn = get_db()
+    clients = conn.execute("SELECT id, username FROM users WHERE role='client'").fetchall()
+    conn.close()
+    return render_template("new_project.html", user=u, clients=clients)
+
+
+@app.route("/projects/<int:pid>")
+def project_detail(pid):
+    u = current_user()
+    if not u:
+        return redirect(url_for("login"))
+    conn = get_db()
+    proj = conn.execute(
+        "SELECT p.*, u.username AS freelancer, c.username AS client "
+        "FROM projects p JOIN users u ON u.id=p.freelancer_id "
+        "JOIN users c ON c.id=p.client_id WHERE p.id=?", (pid,)
+    ).fetchone()
+    files = conn.execute(
+        "SELECT f.*, (SELECT MAX(version_no) FROM file_versions fv WHERE fv.file_id=f.id) AS max_ver "
+        "FROM files f WHERE project_id=?", (pid,)
+    ).fetchall()
+    conn.close()
+    return render_template("project.html", user=u, project=proj, files=files)
+
+
+# ---------------- freelancer: upload a new version ----------------
+@app.route("/files/<int:fid>/upload", methods=["GET", "POST"])
+def upload_version(fid):
+    u = current_user()
+    if not u:
+        return redirect(url_for("login"))
+    if request.method == "POST":
+        f = request.files["file"]
+        # VULNERABILITY #4: saved with ORIGINAL name, unencrypted, unhashed.
+        save_path = os.path.join(app.config["UPLOAD_FOLDER"], f.filename)
+        f.save(save_path)
+        conn = get_db()
+        max_ver = conn.execute(
+            "SELECT COALESCE(MAX(version_no),0)+1 AS nv FROM file_versions WHERE file_id=?", (fid,)
+        ).fetchone()["nv"]
+        conn.execute(
+            "INSERT INTO file_versions (file_id, version_no, stored_name) VALUES (?, ?, ?)",
+            (fid, max_ver, f.filename),
+        )
+        conn.commit()
+        conn.close()
+        audit(u["id"], f"upload:{f.filename}")
+        flash(f"Version {max_ver} uploaded.", "success")
+        return redirect(url_for("project_detail", pid=_pid_of(fid)))
+    return render_template("upload.html", user=u, fid=fid)
+
+
+def _pid_of(fid):
+    conn = get_db()
+    pid = conn.execute("SELECT project_id FROM files WHERE id=?", (fid,)).fetchone()["project_id"]
+    conn.close()
+    return pid
+
+
+# ---------------- download (VULNERABILITY #3: no ownership check) ----------------
+@app.route("/files/<int:fid>/download")
+def download(fid):
+    u = current_user()
+    if not u:
+        return redirect(url_for("login"))
+    conn = get_db()
+    ver = request.args.get("v", default=1, type=int)
+    row = conn.execute(
+        "SELECT fv.stored_name FROM file_versions fv WHERE fv.file_id=? AND fv.version_no=?",
+        (fid, ver),
+    ).fetchone()
+    conn.close()
+    if not row:
+        return "Version not found", 404
+    # BUG: no check that `u` is the assigned client of this file's project.
+    # Anyone logged in can change fid/v and download any client's file (IDOR).
+    return send_file(os.path.join(app.config["UPLOAD_FOLDER"], row["stored_name"]),
+                     as_attachment=True, download_name=row["stored_name"])
+
+
+# ---------------- client: comment + approve ----------------
+@app.route("/versions/<int:vid>/comment", methods=["POST"])
+def add_comment(vid):
+    u = current_user()
+    if not u:
+        return redirect(url_for("login"))
+    text = request.form["text"]
+    conn = get_db()
+    conn.execute(
+        "INSERT INTO comments (version_id, user_id, text) VALUES (?, ?, ?)",
+        (vid, u["id"], text),
+    )
+    conn.commit()
+    conn.close()
+    audit(u["id"], f"comment:{vid}")
+    return redirect(url_for("project_detail", pid=_pid_of_version(vid)))
+
+
+@app.route("/versions/<int:vid>/approve", methods=["POST"])
+def approve(vid):
+    u = current_user()
+    if not u:
+        return redirect(url_for("login"))
+    status = request.form["status"]
+    conn = get_db()
+    # V1: approval stored as a plain status, no binding to file bytes.
+    conn.execute(
+        "INSERT INTO approvals (version_id, client_id, status) VALUES (?, ?, ?)",
+        (vid, u["id"], status),
+    )
+    conn.commit()
+    conn.close()
+    audit(u["id"], f"approve:{vid}:{status}")
+    return redirect(url_for("project_detail", pid=_pid_of_version(vid)))
+
+
+def _pid_of_version(vid):
+    conn = get_db()
+    pid = conn.execute(
+        "SELECT f.project_id FROM file_versions fv JOIN files f ON f.id=fv.file_id WHERE fv.id=?",
+        (vid,),
+    ).fetchone()["project_id"]
+    conn.close()
+    return pid
+
+
+# ---------------- admin: manage users + audit log ----------------
+@app.route("/admin")
+def admin():
+    u = current_user()
+    if not u or u["role"] != "admin":
+        return redirect(url_for("home"))
+    conn = get_db()
+    users = conn.execute("SELECT * FROM users").fetchall()
+    logs = conn.execute("SELECT * FROM audit_log ORDER BY id DESC").fetchall()
+    conn.close()
+    return render_template("admin.html", user=u, users=users, logs=logs)
+
+
+@app.route("/admin/log/<int:lid>/edit", methods=["POST"])
+def edit_log(lid):
+    u = current_user()
+    if not u or u["role"] != "admin":
+        return redirect(url_for("home"))
+    action = request.form["action"]
+    conn = get_db()
+    # VULNERABILITY #6: audit log is freely editable, no tamper-evidence.
+    conn.execute("UPDATE audit_log SET action=? WHERE id=?", (action, lid))
+    conn.commit()
+    conn.close()
+    return redirect(url_for("admin"))
+
+
+@app.route("/admin/users/<int:uid>/delete")
+def delete_user(uid):
+    u = current_user()
+    if not u or u["role"] != "admin":
+        return redirect(url_for("home"))
+    conn = get_db()
+    conn.execute("DELETE FROM users WHERE id=?", (uid,))
+    conn.commit()
+    conn.close()
+    audit(u["id"], f"delete_user:{uid}")
+    return redirect(url_for("admin"))
+
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    # VULNERABILITY: debug=True leaks stack traces in production.
+    app.run(debug=True, host="0.0.0.0", port=5000)

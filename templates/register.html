@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>Register</h2>
+  <form method="post">
+    <label>Username</label>
+    <input type="text" name="username" required>
+    <label>Password</label>
+    <input type="password" name="password" required>
+    <label>Role</label>
+    <select name="role">
+      <option value="freelancer">freelancer</option>
+      <option value="client">client</option>
+      <option value="admin">admin</option>
+    </select>
+    <button type="submit">Register</button>
+  </form>
+  <p class="muted">V1: password is stored in plaintext.</p>
+</div>
+{% endblock %}

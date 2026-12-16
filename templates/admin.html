@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>Users</h2>
+  <table>
+    <tr><th>ID</th><th>Username</th><th>Password</th><th>Role</th><th></th></tr>
+    {% for u in users %}
+    <tr>
+      <td>{{ u['id'] }}</td>
+      <td>{{ u['username'] }}</td>
+      <td>{{ u['password'] }}</td>
+      <td>{{ u['role'] }}</td>
+      <td><a class="btn btn-danger" href="{{ url_for('delete_user', uid=u['id']) }}">Delete</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="card">
+  <h2>Audit Log (editable in v1)</h2>
+  <p class="muted">V1: rows can be edited freely — no tamper-evidence.</p>
+  <table>
+    <tr><th>ID</th><th>User</th><th>Action</th><th>Time</th><th></th></tr>
+    {% for l in logs %}
+    <tr>
+      <td>{{ l['id'] }}</td>
+      <td>{{ l['user_id'] }}</td>
+      <td>
+        {{ l['action'] }}
+        <form method="post" action="{{ url_for('edit_log', lid=l['id']) }}" style="display:inline">
+          <input type="text" name="action" value="{{ l['action'] }}" style="width:160px;display:inline-block;margin:2px 0">
+          <button type="submit" style="padding:2px 6px;font-size:12px">Save</button>
+        </form>
+      </td>
+      <td>{{ l['time'] }}</td>
+      <td></td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

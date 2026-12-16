@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>New Project</h2>
+  <form method="post">
+    <label>Project title</label>
+    <input type="text" name="title" required>
+    <label>Assign client</label>
+    <select name="client_id">
+      {% for c in clients %}
+        <option value="{{ c['id'] }}">{{ c['username'] }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">Create</button>
+  </form>
+</div>
+{% endblock %}

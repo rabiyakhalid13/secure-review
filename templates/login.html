@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>Login</h2>
+  <form method="post">
+    <label>Username</label>
+    <input type="text" name="username" required>
+    <label>Password</label>
+    <input type="password" name="password" required>
+    <button type="submit">Login</button>
+  </form>
+  <p class="muted">Demo users: rabiya/pass123 (freelancer), client1/pass123 (client), admin/pass123 (admin)</p>
+  <p class="muted">Try the SQL-injection login: username = <code>' OR 1=1--</code></p>
+</div>
+{% endblock %}

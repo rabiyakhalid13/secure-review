@@ -1,4 +1,27 @@
 {% extends "base.html" %}
 {% block content %}
-<p>Welcome! The website is running.</p>
+<div class="card">
+  <h2>Secure-Review — Client Review &amp; Approval Portal</h2>
+  {% if user %}
+    <p>You are signed in as <b>{{ user['username'] }}</b> ({{ user['role'] }}).</p>
+    {% if user['role'] == 'freelancer' %}
+      <p><a class="btn" href="{{ url_for('new_project') }}">+ New Project</a>
+         <a class="btn" href="{{ url_for('projects') }}">View Projects</a></p>
+    {% elif user['role'] == 'client' %}
+      <p>Visit your assigned projects to review drafts and approve versions.</p>
+    {% else %}
+      <p><a class="btn" href="{{ url_for('admin') }}">Open Admin Panel</a></p>
+    {% endif %}
+  {% else %}
+    <p>A portal where freelancers share reviewable drafts with an assigned client and
+       record tamper-evident approvals.</p>
+    <p><a class="btn" href="{{ url_for('login') }}">Login</a>
+       <a class="btn" href="{{ url_for('register') }}">Register</a></p>
+    <div class="warn">
+      <b>V1 note:</b> this baseline version has <b>no security</b> — plaintext
+      passwords, SQL injection, and no ownership checks. Used only to demonstrate
+      attacks before the v2 fixes.
+    </div>
+  {% endif %}
+</div>
 {% endblock %}

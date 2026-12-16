@@ -1,11 +1,63 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Secure-Review</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: Calibri, Arial, sans-serif; margin: 0; background: #f4f6f9; color: #222; }
+    header { background: #2c3e50; color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; }
+    header h1 { margin: 0; font-size: 20px; }
+    header nav a { color: #fff; margin-left: 16px; text-decoration: none; font-size: 14px; }
+    header nav a:hover { text-decoration: underline; }
+    .role { background: #e67e22; border-radius: 4px; padding: 2px 8px; font-size: 12px; }
+    main { max-width: 900px; margin: 24px auto; padding: 0 16px; }
+    .card { background: #fff; border-radius: 8px; padding: 20px; box-shadow: 0 1px 4px rgba(0,0,0,.08); margin-bottom: 16px; }
+    .card h2 { margin-top: 0; }
+    input[type=text], input[type=password], input[type=number], select, textarea {
+      width: 100%; padding: 8px; margin: 6px 0 12px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px; }
+    button, .btn { background: #2980b9; color: #fff; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-size: 14px; text-decoration: none; display: inline-block; }
+    button:hover, .btn:hover { background: #1f6390; }
+    .btn-danger { background: #c0392b; }
+    .flash { padding: 10px 14px; border-radius: 4px; margin-bottom: 12px; }
+    .flash.success { background: #d5f5e3; color: #145a32; }
+    .flash.error { background: #fadbd8; color: #922b21; }
+    .flash.info { background: #d6eaf8; color: #1a5276; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; font-size: 14px; }
+    th { background: #ecf0f1; }
+    .warn { background: #fff3cd; border-left: 4px solid #f0ad4e; padding: 10px 14px; border-radius: 4px; }
+    .muted { color: #777; font-size: 13px; }
+  </style>
 </head>
 <body>
-  <h1>Secure-Review</h1>
-  {% block content %}{% endblock %}
+  <header>
+    <h1>Secure-Review</h1>
+    <nav>
+      {% if user %}
+        <span class="role">{{ user['role'] }}</span>
+        <a href="{{ url_for('home') }}">Home</a>
+        {% if user['role'] == 'freelancer' %}
+          <a href="{{ url_for('projects') }}">Projects</a>
+        {% endif %}
+        {% if user['role'] == 'admin' %}
+          <a href="{{ url_for('admin') }}">Admin</a>
+        {% endif %}
+        <a href="{{ url_for('logout') }}">Logout ({{ user['username'] }})</a>
+      {% else %}
+        <a href="{{ url_for('login') }}">Login</a>
+        <a href="{{ url_for('register') }}">Register</a>
+      {% endif %}
+    </nav>
+  </header>
+  <main>
+    {% with msgs = get_flashed_messages(with_categories=true) %}
+      {% for cat, m in msgs %}
+        <div class="flash {{ cat }}">{{ m }}</div>
+      {% endfor %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
 </body>
 </html>

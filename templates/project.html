@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>{{ project['title'] }}</h2>
+  <p class="muted">Freelancer: {{ project['freelancer'] }} · Client: {{ project['client'] }}</p>
+  {% if files %}
+  <table>
+    <tr><th>File</th><th>Versions</th><th>Actions</th></tr>
+    {% for f in files %}
+    <tr>
+      <td>{{ f['name'] }}</td>
+      <td>
+        {% for v in range(1, f['max_ver']+1) %}
+          <a href="{{ url_for('download', fid=f['id'], v=v) }}">v{{ v }}</a>
+        {% endfor %}
+      </td>
+      <td>
+        {% if user['role'] == 'freelancer' %}
+          <a class="btn" href="{{ url_for('upload_version', fid=f['id']) }}">+ New Version</a>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+    <p>No files yet.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Comments &amp; Approvals</h2>
+  <p class="muted">V1: anyone logged in can approve any version (no binding to file bytes).</p>
+  <form method="post" action="{{ url_for('add_comment', vid=1) }}" onsubmit="return false;">
+    <textarea name="text" placeholder="Add a comment (version id placeholder)"></textarea>
+    <button type="button">Comment</button>
+  </form>
+  <p><a class="btn" href="{{ url_for('download', fid=1, v=1) }}">Download v1</a></p>
+</div>
+{% endblock %}
