@@ -33,6 +33,10 @@
           <input type="text" name="action" value="{{ l['action'] }}" style="width:170px;display:inline-block;margin:4px 0">
           <button type="submit" class="btn btn-sm btn-secondary">Edit</button>
         </form>
+        <form method="post" action="{{ url_for('delete_log', lid=l['id']) }}" style="display:inline"
+              onsubmit="return confirm('Delete this log entry? In v1 it can be removed freely.');">
+          <button type="submit" class="btn btn-sm btn-danger" style="margin-left:6px">Delete</button>
+        </form>
       </td>
       <td class="muted">{{ l['time'] }}</td>
     </tr>

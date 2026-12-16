@@ -298,9 +298,16 @@ def delete_project(pid):
         return redirect(url_for("project_detail", pid=pid))
     # VULNERABILITY: no strict ownership check in v1 — any freelancer can delete
     # any project. v2 would verify proj['freelancer_id'] == u['id'].
-    # Delete dependent rows first (foreign keys are enforced).
+    # Collect the physical file names first so we can remove them from disk too.
     fids = [r["id"] for r in conn.execute(
         "SELECT id FROM files WHERE project_id=?", (pid,)).fetchall()]
+    disk_files = []
+    if fids:
+        marks = ",".join("?" for _ in fids)
+        disk_files = [r["stored_name"] for r in conn.execute(
+            f"SELECT stored_name FROM file_versions WHERE file_id IN ({marks})", fids
+        ).fetchall()]
+    # Delete dependent rows first (foreign keys are enforced).
     if fids:
         marks = ",".join("?" for _ in fids)
         conn.execute(f"DELETE FROM comments WHERE version_id IN "
@@ -312,9 +319,17 @@ def delete_project(pid):
     # VULNERABILITY #2: f-string SQL for the delete itself.
     conn.execute(f"DELETE FROM projects WHERE id = {pid}")
     conn.commit()
+    # Remove the physical files from the uploads folder so they don't linger.
+    for name in disk_files:
+        path = os.path.join(app.config["UPLOAD_FOLDER"], name)
+        if os.path.exists(path):
+            try:
+                os.remove(path)
+            except OSError:
+                pass
     conn.close()
     audit(u["id"], f"delete_project:{pid}")
-    flash("Project deleted.", "success")
+    flash("Project and its files deleted.", "success")
     return redirect(url_for("projects"))
 
 
@@ -457,6 +472,19 @@ def edit_log(lid):
     conn = get_db()
     # VULNERABILITY #6: audit log is freely editable, no tamper-evidence.
     conn.execute("UPDATE audit_log SET action=? WHERE id=?", (action, lid))
+    conn.commit()
+    conn.close()
+    return redirect(url_for("admin"))
+
+
+@app.route("/admin/log/<int:lid>/delete", methods=["POST"])
+def delete_log(lid):
+    u = current_user()
+    if not u or u["role"] != "admin":
+        return redirect(url_for("home"))
+    conn = get_db()
+    # VULNERABILITY #6: audit log is freely deletable, no tamper-evidence.
+    conn.execute("DELETE FROM audit_log WHERE id=?", (lid,))
     conn.commit()
     conn.close()
     return redirect(url_for("admin"))
