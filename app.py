@@ -217,11 +217,40 @@ def project_detail(pid):
         conn.close()
         return "Project not found.", 404
     files = conn.execute(
-        "SELECT f.*, (SELECT MAX(version_no) FROM file_versions fv WHERE fv.file_id=f.id) AS max_ver "
-        "FROM files f WHERE project_id=?", (pid,)
+        "SELECT id, project_id, name FROM files WHERE project_id=? ORDER BY id", (pid,)
     ).fetchall()
+    # Build per-file structure: each version carries its comments and approvals,
+    # so the project page can show the review trail.
+    files_out = []
+    for f in files:
+        versions = conn.execute(
+            "SELECT id, version_no FROM file_versions WHERE file_id=? ORDER BY version_no",
+            (f["id"],),
+        ).fetchall()
+        v_out = []
+        for v in versions:
+            comments = conn.execute(
+                "SELECT c.id, c.user_id, c.text, c.created_at, u.username "
+                "FROM comments c JOIN users u ON u.id=c.user_id "
+                "WHERE c.version_id=? ORDER BY c.id",
+                (v["id"],),
+            ).fetchall()
+            approvals = conn.execute(
+                "SELECT a.id, a.client_id, a.status, a.time, u.username "
+                "FROM approvals a JOIN users u ON u.id=a.client_id "
+                "WHERE a.version_id=? ORDER BY a.id",
+                (v["id"],),
+            ).fetchall()
+            v_out.append({
+                "id": v["id"], "version_no": v["version_no"],
+                "comments": comments, "approvals": approvals,
+            })
+        files_out.append({
+            "id": f["id"], "name": f["name"],
+            "versions": v_out, "max_ver": len(v_out),
+        })
     conn.close()
-    return render_template("project.html", user=u, project=proj, files=files)
+    return render_template("project.html", user=u, project=proj, files=files_out)
 
 
 # ---------------- freelancer: upload a brand-new file to a project ----------------

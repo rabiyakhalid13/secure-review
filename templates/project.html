@@ -31,37 +31,78 @@
   {% endif %}
 
   {% if files %}
-  <table style="margin-top:16px">
-    <tr><th>File</th><th>Versions</th><th>Actions</th></tr>
+  <div style="margin-top:16px">
     {% for f in files %}
-    <tr>
-      <td><b>{{ f['name'] }}</b></td>
-      <td>
-        <div class="versions">
-          {% for v in range(1, f['max_ver']+1) %}
-            <a href="{{ url_for('download', fid=f['id'], v=v) }}">v{{ v }}</a>
+    <div style="border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:14px;background:rgba(248,250,252,0.5)">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <b style="font-size:15px">📄 {{ f['name'] }}</b>
+        <div>
+          {% if user['role'] == 'freelancer' %}
+          <a class="btn btn-sm" href="{{ url_for('upload_version', fid=f['id']) }}">+ New Version</a>
+          {% endif %}
+        </div>
+      </div>
+
+      {% for v in f['versions'] %}
+      <div style="border-left:3px solid var(--primary);padding:10px 12px;margin-bottom:10px;background:#fff;border-radius:0 8px 8px 0">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <span class="pill">Version {{ v['version_no'] }}</span>
+          <a class="btn btn-sm" href="{{ url_for('download', fid=f['id'], v=v['version_no']) }}">⬇ Download v{{ v['version_no'] }}</a>
+        </div>
+
+        {# ---- Approvals shown to everyone (review trail) ---- #}
+        {% if v['approvals'] %}
+        <div style="margin-bottom:8px">
+          {% for a in v['approvals'] %}
+          <span class="pill" style="background:{% if a['status'] == 'approved' %}#ecfdf5;color:#065f46{% else %}#fffbeb;color:#92400e{% endif %};border:1px solid {% if a['status'] == 'approved' %}#a7f3d0{% else %}#fde68a{% endif %}">
+            {{ '✅ Approved' if a['status'] == 'approved' else '🔁 Requested changes' }} by {{ a['username'] }} · {{ a['time'] }}
+          </span>
           {% endfor %}
         </div>
-      </td>
-      <td>
-        {% if user['role'] == 'freelancer' %}
-          <a class="btn btn-sm" href="{{ url_for('upload_version', fid=f['id']) }}">+ New Version</a>
         {% endif %}
-      </td>
-    </tr>
+
+        {# ---- Existing comments shown to everyone ---- #}
+        {% for c in v['comments'] %}
+        <div style="font-size:13px;padding:6px 10px;background:#f8fafc;border-radius:8px;margin-bottom:4px">
+          <b>{{ c['username'] }}</b>
+          <span class="muted" style="margin-left:6px">{{ c['created_at'] }}</span>
+          <div style="margin-top:2px">{{ c['text'] }}</div>
+        </div>
+        {% endfor %}
+
+        {# ---- Client review actions: comment + approve / request changes ---- #}
+        {% if user['role'] == 'client' %}
+        <form method="post" action="{{ url_for('add_comment', vid=v['id']) }}" style="margin-top:8px">
+          <textarea name="text" rows="2" placeholder="Write a comment on v{{ v['version_no'] }}…" required
+                    style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-family:inherit;font-size:14px;resize:vertical"></textarea>
+          <div style="display:flex;gap:8px;margin-top:8px;align-items:center">
+            <button type="submit" class="btn btn-sm">💬 Comment</button>
+          </div>
+        </form>
+        <form method="post" action="{{ url_for('approve', vid=v['id']) }}" style="margin-top:8px;display:flex;gap:8px">
+          <input type="hidden" name="status" value="approved">
+          <button type="submit" class="btn btn-sm" style="background:var(--success)">✅ Approve</button>
+        </form>
+        <form method="post" action="{{ url_for('approve', vid=v['id']) }}" style="margin-top:8px;display:flex;gap:8px">
+          <input type="hidden" name="status" value="changes_requested">
+          <button type="submit" class="btn btn-sm" style="background:var(--warning);color:#fff">🔁 Request Changes</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endfor %}
+      {% if not f['versions'] %}
+      <p class="muted" style="font-size:13px">No versions yet.</p>
+      {% endif %}
+    </div>
     {% endfor %}
-  </table>
+  </div>
   {% else %}
     <p class="muted" style="margin-top:10px">No files in this project yet.</p>
   {% endif %}
 </div>
 
 <div class="card">
-  <h2>💬 Review &amp; Approvals</h2>
-  <p class="muted">V1: anyone logged in can download any file version and approve it — there is no ownership check or binding to file bytes.</p>
-  <div style="margin-top:14px">
-    <a class="btn btn-sm" href="{{ url_for('download', fid=1, v=1) }}">Download v1</a>
-    <span class="muted" style="margin-left:12px">(try changing the file id in the URL to read another client's file)</span>
-  </div>
+  <h2>💡 How the review works (v1)</h2>
+  <p class="muted">V1: any logged-in user can download any file version by changing the URL's file id (IDOR), and any client can approve/comment — approvals are stored as plain status with no binding to the file bytes or signature. v2 adds ownership checks, file hashing, and a content-bound HMAC approval token.</p>
 </div>
 {% endblock %}
