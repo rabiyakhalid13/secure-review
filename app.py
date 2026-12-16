@@ -397,12 +397,21 @@ def approve(vid):
     if not u:
         return redirect(url_for("login"))
     status = request.form["status"]
+    text = request.form.get("text", "").strip()
     conn = get_db()
-    # V1: approval stored as a plain status, no binding to file bytes.
+    # V1: the LATEST decision REPLACES the previous one for this version, so a
+    # client can approve then request changes without stacking both. Plain status,
+    # no binding to file bytes. The changes description is stored as a comment.
+    conn.execute("DELETE FROM approvals WHERE version_id=?", (vid,))
     conn.execute(
         "INSERT INTO approvals (version_id, client_id, status) VALUES (?, ?, ?)",
         (vid, u["id"], status),
     )
+    if text:
+        conn.execute(
+            "INSERT INTO comments (version_id, user_id, text) VALUES (?, ?, ?)",
+            (vid, u["id"], text),
+        )
     conn.commit()
     conn.close()
     audit(u["id"], f"approve:{vid}:{status}")

@@ -70,23 +70,63 @@
         </div>
         {% endfor %}
 
-        {# ---- Client review actions: comment + approve / request changes ---- #}
+        {# ---- Client review actions: one smooth form with toggle + conditional box ---- #}
         {% if user['role'] == 'client' %}
-        <form method="post" action="{{ url_for('add_comment', vid=v['id']) }}" style="margin-top:8px">
-          <textarea name="text" rows="2" placeholder="Write a comment on v{{ v['version_no'] }}…" required
-                    style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-family:inherit;font-size:14px;resize:vertical"></textarea>
-          <div style="display:flex;gap:8px;margin-top:8px;align-items:center">
-            <button type="submit" class="btn btn-sm">💬 Comment</button>
+        <form method="post" action="{{ url_for('approve', vid=v['id']) }}"
+              onsubmit="return checkReview(this)" style="margin-top:8px;padding:10px;background:#f8fafc;border-radius:10px">
+          <input type="hidden" name="status" id="status-{{ v['id'] }}" value="">
+          <div style="display:flex;gap:8px;align-items:center">
+            <button type="button" class="btn btn-sm" id="btn-approve-{{ v['id'] }}"
+                    onclick="pickReview({{ v['id'] }}, 'approved', this)"
+                    style="background:var(--success);color:#fff">✅ Approve</button>
+            <button type="button" class="btn btn-sm" id="btn-changes-{{ v['id'] }}"
+                    onclick="pickReview({{ v['id'] }}, 'changes_requested', this)"
+                    style="background:#fff;color:var(--warning);border:1px solid var(--warning)">🔁 Request Changes</button>
+          </div>
+          <textarea name="text" id="text-{{ v['id'] }}" rows="2"
+                    placeholder="Describe the changes you need…" required
+                    style="display:none;width:100%;box-sizing:border-box;margin-top:8px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-family:inherit;font-size:14px;resize:vertical"></textarea>
+          <div style="margin-top:8px">
+            <button type="submit" class="btn btn-sm">Submit review</button>
+            <span class="muted" id="hint-{{ v['id'] }}" style="margin-left:8px;font-size:12px"></span>
           </div>
         </form>
-        <form method="post" action="{{ url_for('approve', vid=v['id']) }}" style="margin-top:8px;display:flex;gap:8px">
-          <input type="hidden" name="status" value="approved">
-          <button type="submit" class="btn btn-sm" style="background:var(--success)">✅ Approve</button>
-        </form>
-        <form method="post" action="{{ url_for('approve', vid=v['id']) }}" style="margin-top:8px;display:flex;gap:8px">
-          <input type="hidden" name="status" value="changes_requested">
-          <button type="submit" class="btn btn-sm" style="background:var(--warning);color:#fff">🔁 Request Changes</button>
-        </form>
+        <script>
+          function pickReview(vid, status, btn) {
+            var st = document.getElementById('status-' + vid);
+            var ta = document.getElementById('text-' + vid);
+            var hint = document.getElementById('hint-' + vid);
+            var aBtn = document.getElementById('btn-approve-' + vid);
+            var cBtn = document.getElementById('btn-changes-' + vid);
+            st.value = status;
+            if (status === 'changes_requested') {
+              ta.style.display = 'block';
+              ta.focus();
+              cBtn.style.background = 'var(--warning)'; cBtn.style.color = '#fff';
+              aBtn.style.background = '#fff'; aBtn.style.color = 'var(--success)'; aBtn.style.border = '1px solid var(--success)';
+              hint.textContent = 'Describe the changes, then submit.';
+            } else {
+              ta.style.display = 'none';
+              cBtn.style.background = '#fff'; cBtn.style.color = 'var(--warning)'; cBtn.style.border = '1px solid var(--warning)';
+              aBtn.style.background = 'var(--success)'; aBtn.style.color = '#fff'; aBtn.style.border = 'none';
+              hint.textContent = 'Click Submit review to approve.';
+            }
+          }
+          function checkReview(form) {
+            var vid = form.id.split('-')[2] || '';
+            // fallback: read from the hidden input's id
+            var st = form.querySelector('input[name="status"]');
+            if (!st.value) {
+              alert('Please choose Approve or Request Changes first.');
+              return false;
+            }
+            if (st.value === 'changes_requested') {
+              var ta = form.querySelector('textarea[name="text"]');
+              if (!ta.value.trim()) { alert('Please describe the changes you need.'); return false; }
+            }
+            return true;
+          }
+        </script>
         {% endif %}
       </div>
       {% endfor %}
