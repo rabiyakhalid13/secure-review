@@ -4,24 +4,24 @@
 <div style="max-width:420px;margin:40px auto">
   <div class="card">
     <h2>✨ Create an account</h2>
-    <p class="muted" style="margin-bottom:18px">Join Secure-Review as a freelancer, client, or admin.</p>
+    <p class="muted" style="margin-bottom:18px">Join Secure-Review as a freelancer or client.</p>
     <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <label>Username</label>
       <input type="text" name="username" required autofocus>
       <label>Email</label>
       <input type="email" name="email" required placeholder="you@example.com">
       <label>Password</label>
-      <input type="password" name="password" required>
+      <input type="password" name="password" minlength="10" required>
       <label>Role</label>
       <select name="role">
         <option value="freelancer">freelancer</option>
         <option value="client">client</option>
-        <option value="admin">admin</option>
       </select>
       <button type="submit" style="width:100%;margin-top:4px">Register</button>
     </form>
-    <p class="muted" style="margin-top:14px">V1: password is stored in plaintext.</p>
-    <p class="muted">Already have an account? <a href="{{ url_for('login') }}">Sign in</a></p>
+    <p class="muted" style="margin-top:14px">Choose at least 10 characters (up to 72 UTF-8 bytes). Passwords are stored as bcrypt hashes.</p>
+    <p class="muted">Already have an account? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
   </div>
 </div>
 {% endblock %}

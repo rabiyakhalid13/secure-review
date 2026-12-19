@@ -16,7 +16,7 @@ tamper-evident audit log (Innovation A).
 import os
 
 from flask import (
-    Blueprint, render_template, request, redirect, url_for, flash,
+    Blueprint, render_template, request, redirect, url_for, flash, abort,
 )
 
 from db import get_db, UPLOAD_FOLDER
@@ -32,9 +32,11 @@ def _pid_of_version(vid: int) -> int:
     pid = conn.execute(
         "SELECT f.project_id FROM file_versions fv JOIN files f ON f.id = fv.file_id "
         "WHERE fv.id = ?", (vid,)
-    ).fetchone()["project_id"]
+    ).fetchone()
     conn.close()
-    return pid
+    if pid is None:
+        abort(404)
+    return pid["project_id"]
 
 
 # ------------------------------------------------------------------ routes
@@ -47,7 +49,8 @@ def projects():
     rows = conn.execute(
         "SELECT p.*, u.username AS freelancer, c.username AS client "
         "FROM projects p JOIN users u ON u.id = p.freelancer_id "
-        "JOIN users c ON c.id = p.client_id"
+        "JOIN users c ON c.id = p.client_id "
+        "WHERE p.freelancer_id = ? OR p.client_id = ?", (u["id"], u["id"])
     ).fetchall()
     conn.close()
     return render_template("projects.html", user=u, projects=rows)
@@ -65,6 +68,10 @@ def new_project():
             flash("Title and client are required.", "error")
             return redirect(url_for("projects.new_project"))
         conn = get_db()
+        if not conn.execute("SELECT id FROM users WHERE id = ? AND role = 'client'", (client_id,)).fetchone():
+            conn.close()
+            flash("Select a valid client.", "error")
+            return redirect(url_for("projects.new_project"))
         conn.execute(
             "INSERT INTO projects (title, freelancer_id, client_id) VALUES (?, ?, ?)",
             (title, u["id"], client_id),
@@ -96,6 +103,9 @@ def project_detail(pid):
         return render_template("error.html", user=u, code=404,
                                message="Project not found."), 404
 
+    if u["id"] not in (proj["freelancer_id"], proj["client_id"]):
+        conn.close()
+        abort(403)
     files = conn.execute(
         "SELECT id, project_id, name FROM files WHERE project_id = ? ORDER BY id", (pid,)
     ).fetchall()
@@ -118,9 +128,13 @@ def project_detail(pid):
                 "FROM approvals a JOIN users u ON u.id = a.client_id "
                 "WHERE a.version_id = ? ORDER BY a.id", (v["id"],)
             ).fetchall()
+            # Do not display altered signatures as genuine decisions.
+            valid_approvals = [a for a in approvals if a["client_id"] == proj["client_id"]
+                               and verify_approval_token(v["id"], v["sha256"], a["status"], a["client_id"], a["signature"])]
             v_out.append({
                 "id": v["id"], "version_no": v["version_no"], "sha256": v["sha256"],
-                "comments": comments, "approvals": approvals,
+                "comments": comments, "approvals": valid_approvals,
+                "invalid_approval": len(valid_approvals) != len(approvals),
             })
         files_out.append({
             "id": f["id"], "name": f["name"],
@@ -274,6 +288,9 @@ def approve(vid):
         return render_template("error.html", user=u, code=403,
                                message="Only the assigned client can approve."), 403
 
+    if status not in ("", "approved", "changes_requested"):
+        conn.close()
+        abort(400)
     if status:
         # Innovation B: content-bound HMAC signature bound to this exact version.
         signature = issue_approval_token(vid, own["sha256"], status, u["id"])

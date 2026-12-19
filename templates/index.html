@@ -7,26 +7,26 @@
   <p>You are signed in as a <b style="text-transform:capitalize">{{ user['role'] }}</b>.</p>
   <div class="cta">
     {% if user['role'] == 'freelancer' %}
-      <a class="btn" href="{{ url_for('new_project') }}">+ New Project</a>
-      <a class="btn outline" href="{{ url_for('projects') }}">My Projects</a>
+      <a class="btn" href="{{ url_for('projects.new_project') }}">+ New Project</a>
+      <a class="btn outline" href="{{ url_for('projects.projects') }}">My Projects</a>
     {% elif user['role'] == 'client' %}
-      <a class="btn" href="{{ url_for('projects') }}">Review your drafts</a>
+      <a class="btn" href="{{ url_for('projects.projects') }}">Review your drafts</a>
     {% else %}
-      <a class="btn" href="{{ url_for('admin') }}">Open Admin Panel</a>
+      <a class="btn" href="{{ url_for('admin.admin') }}">Open Admin Panel</a>
     {% endif %}
   </div>
 </div>
 <div class="card">
   <h2>🔒 Project Overview</h2>
-  <p class="muted">Secure-Review lets freelancers share reviewable draft files with an assigned client and record Approve / Request-Changes decisions. This is the <b>v1 baseline</b> build.</p>
+  <p class="muted">Secure-Review lets freelancers share reviewable draft files with an assigned client and record Approve / Request-Changes decisions. This is the <b>v2 security-hardened</b> build.</p>
 </div>
 {% else %}
 <div class="hero">
   <h2>Secure Client Review &amp; Approval Portal</h2>
   <p>A portal where freelancers share reviewable draft files (video, image, PDF) with an assigned client — and every approval is recorded. Pick a role to explore the system.</p>
   <div class="cta">
-    <a class="btn" href="{{ url_for('login') }}">Login</a>
-    <a class="btn outline" href="{{ url_for('register') }}">Create an account</a>
+    <a class="btn" href="{{ url_for('auth.login') }}">Login</a>
+    <a class="btn outline" href="{{ url_for('auth.register') }}">Create an account</a>
   </div>
 </div>
 <div class="grid-2">
@@ -39,11 +39,6 @@
     <p class="muted">View only the files assigned to you, leave comments, and Approve or Request Changes.</p>
   </div>
 </div>
-<div class="card">
-  <div class="warn">
-    <b>⚠ V1 baseline note:</b> this version has <b>no security</b> — plaintext passwords, SQL injection,
-    and no ownership checks. It is used only to demonstrate attacks before the v2 fixes are applied.
-  </div>
-</div>
+
 {% endif %}
 {% endblock %}

@@ -10,12 +10,9 @@ Owns (OWASP 2025 A07 Authentication Failures / A01 Broken Access Control):
   - RBAC: current_user() + require_role() decorator
   - registration / login / logout / forgot-password routes (as a Blueprint)
 
-Note on forgot-password: v2 still offers a self-service reset, but the new
-password is bcrypt-hashed (v1 stored it in plaintext) and the route records a
-tamper-evident audit entry. A full email-verification flow is a further
-hardening step; here we keep it demonstrable while no longer leaking passwords.
+Password recovery fails closed until identity-verified recovery is configured.
 """
-import os
+import sqlite3
 import functools
 from datetime import datetime, timedelta
 
@@ -66,6 +63,9 @@ def current_user():
         return None
 
     last = session.get("login_time")
+    if not last:
+        session.clear()
+        return None
     if last:
         try:
             logged_in = datetime.strptime(last, "%Y-%m-%d %H:%M:%S")
@@ -79,6 +79,8 @@ def current_user():
     conn = get_db()
     row = conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
     conn.close()
+    if row is None:
+        session.clear()
     return row
 
 
@@ -106,19 +108,29 @@ def register():
         email = request.form.get("email", "").strip()
         password = request.form.get("password", "")
         role = request.form.get("role", "freelancer")
+        # Never accept privileged roles from public registration.
+        if role not in ("freelancer", "client"):
+            flash("Invalid account role.", "error")
+            return render_template("register.html"), 400
+        if not username or len(username) > 80 or not email or "@" not in email:
+            flash("Enter a valid username and email.", "error")
+            return render_template("register.html"), 400
+        if len(password) < 10 or len(password.encode("utf-8")) > 72:
+            flash("Use at least 10 characters and no more than 72 UTF-8 bytes.", "error")
+            return render_template("register.html"), 400
 
         conn = get_db()
         # Parameterized SQL — no injection.
         try:
-            conn.execute(
+            cur = conn.execute(
                 "INSERT INTO users (username, email, password, role) VALUES (?, ?, ?, ?)",
                 (username, email, hash_password(password), role),
             )
             conn.commit()
-            append_audit(0, f"register:{username}", username)
+            append_audit(cur.lastrowid, "register", f"user:{cur.lastrowid}")
             flash("User registered (password stored as a bcrypt hash).", "success")
             return redirect(url_for("auth.login"))
-        except Exception:
+        except sqlite3.IntegrityError:
             flash("Username already exists.", "error")
         finally:
             conn.close()
@@ -147,12 +159,13 @@ def login():
 
         if locked:
             conn.close()
-            flash("Account locked due to too many attempts. Try again later.", "error")
+            flash("Invalid username or password, or account temporarily unavailable.", "error")
             return render_template("login.html")
 
         # Identical error for unknown user vs. wrong password (A07).
         if row and verify_password(password, row["password"]):
             session.clear()
+            session.permanent = True
             session["user_id"] = row["id"]
             session["login_time"] = now.strftime("%Y-%m-%d %H:%M:%S")
             conn.execute(
@@ -168,50 +181,37 @@ def login():
         # Wrong credentials — increment attempts, lock if threshold reached.
         if row:
             attempts = (row["failed_attempts"] or 0) + 1
+            # An expired lockout starts a new failure-count window.
+            if row["locked_until"]:
+                attempts = 1
             if attempts >= LOCKOUT_THRESHOLD:
                 until = (now + timedelta(minutes=LOCKOUT_MINUTES)).strftime("%Y-%m-%d %H:%M:%S")
                 conn.execute(
                     "UPDATE users SET failed_attempts = ?, locked_until = ? WHERE id = ?",
                     (attempts, until, row["id"]),
                 )
-                flash(f"Too many attempts. Account locked for {LOCKOUT_MINUTES} minutes.", "error")
+                flash("Invalid username or password, or account temporarily unavailable.", "error")
             else:
                 conn.execute(
                     "UPDATE users SET failed_attempts = ? WHERE id = ?",
                     (attempts, row["id"]),
                 )
-                flash("Invalid username or password.", "error")
+                flash("Invalid username or password, or account temporarily unavailable.", "error")
             conn.commit()
         else:
-            flash("Invalid username or password.", "error")
+            flash("Invalid username or password, or account temporarily unavailable.", "error")
         conn.close()
+        append_audit(row["id"] if row else None, "login_failed")
     return render_template("login.html")
 
 
-@auth_bp.route("/logout")
+@auth_bp.route("/logout", methods=["POST"])
 def logout():
     session.clear()
     return redirect(url_for("home"))
 
 
-@auth_bp.route("/forgot", methods=["GET", "POST"])
+@auth_bp.route("/forgot", methods=["GET"])
 def forgot_password():
-    """V2 reset: bcrypt-hashed new password + tamper-evident audit entry."""
-    if request.method == "POST":
-        username = request.form.get("username", "").strip()
-        new_password = request.form.get("new_password", "")
-        conn = get_db()
-        row = conn.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
-        if row:
-            conn.execute(
-                "UPDATE users SET password = ?, failed_attempts = 0, locked_until = NULL WHERE id = ?",
-                (hash_password(new_password), row["id"]),
-            )
-            conn.commit()
-            append_audit(row["id"], f"forgot_password:{username}", username)
-            flash(f"Password for '{username}' reset (stored as a bcrypt hash).", "info")
-        else:
-            flash("No account with that username.", "error")
-        conn.close()
-        return redirect(url_for("auth.login"))
+    # A username is not proof of ownership. Never change a password here.
     return render_template("forgot.html")

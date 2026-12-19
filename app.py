@@ -31,13 +31,16 @@ from admin import admin_bp
 load_dotenv()
 
 app = Flask(__name__)
-app.secret_key = os.getenv("SECRET_KEY", "dev-secret-key-v2-change-me")
+app.secret_key = os.getenv("SECRET_KEY")
+if not app.secret_key or len(app.secret_key) < 32:
+    raise RuntimeError("Set a unique SECRET_KEY of at least 32 characters in .env.")
 
 # --- secure session cookies (OWASP A07) ---
 app.config.update(
+    MAX_CONTENT_LENGTH=17 * 1024 * 1024,  # 16 MB file + form overhead
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
-    SESSION_COOKIE_SECURE=False,          # set True behind HTTPS in production
+    SESSION_COOKIE_SECURE=os.getenv("COOKIE_SECURE", "false").lower() == "true",
     PERMANENT_SESSION_LIFETIME=timedelta(minutes=30),
 )
 
@@ -110,9 +113,11 @@ def seed():
 
 
 init_db()
-seed()
+# Demo accounts are explicitly opt-in; never seed known passwords in production.
+if os.getenv("DEMO_MODE", "false").lower() == "true":
+    seed()
 
 
 if __name__ == "__main__":
     # debug=False in v2 — no stack-trace leakage (v1 ran with debug=True).
-    app.run(debug=False, host="0.0.0.0", port=5000)
+    app.run(debug=False, host="127.0.0.1", port=5000)

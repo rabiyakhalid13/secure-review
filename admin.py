@@ -13,6 +13,7 @@ audit log is hash-chained and Merkle-anchored, so editing or deleting a row
 breaks the chain and the verify button reports it. Admin can READ the audit
 log but cannot MODIFY it.
 """
+import sqlite3
 from flask import (
     Blueprint, render_template, request, redirect, url_for, flash,
 )
@@ -66,15 +67,27 @@ def verify_chain():
     return redirect(url_for("admin.admin"))
 
 
-@admin_bp.route("/admin/users/<int:uid>/delete")
+@admin_bp.route("/admin/users/<int:uid>/delete", methods=["POST"])
 def delete_user(uid):
     u = current_user()
     if not u or u["role"] != "admin":
         return redirect(url_for("home"))
+    if uid == u["id"]:
+        flash("You cannot delete your own administrator account.", "error")
+        return redirect(url_for("admin.admin"))
     conn = get_db()
-    conn.execute("DELETE FROM users WHERE id = ?", (uid,))
-    conn.commit()
+    try:
+        cur = conn.execute("DELETE FROM users WHERE id = ? AND role != 'admin'", (uid,))
+        if not cur.rowcount:
+            flash("No deletable user found.", "error")
+            return redirect(url_for("admin.admin"))
+        conn.commit()
+    except sqlite3.IntegrityError:
+        conn.rollback()
+        flash("User has related project or review records.", "error")
+        return redirect(url_for("admin.admin"))
+    finally:
+        conn.close()
     append_audit(u["id"], f"delete_user:{uid}", f"user:{uid}")
-    conn.close()
     flash("User deleted.", "success")
     return redirect(url_for("admin.admin"))
