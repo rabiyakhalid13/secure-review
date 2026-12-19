@@ -5,7 +5,6 @@
   <h2>➕ New Project</h2>
   <p class="muted" style="margin-bottom:18px">Create a project and assign it to a client.</p>
   <form method="post">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>Project title</label>
     <input type="text" name="title" required>
     <label>Assign client</label>
@@ -15,7 +14,7 @@
       {% endfor %}
     </select>
     <button type="submit" style="width:100%;margin-top:4px">Create project</button>
-    <a class="btn btn-secondary" href="{{ url_for('projects.projects') }}" style="margin-top:10px">Cancel</a>
+    <a class="btn btn-secondary" href="{{ url_for('projects') }}" style="margin-top:10px">Cancel</a>
   </form>
 </div>
 {% endblock %}

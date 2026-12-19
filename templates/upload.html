@@ -5,13 +5,12 @@
   <h2>📤 Upload a new version</h2>
   <p class="muted" style="margin-bottom:18px">Upload a new draft version for this file.</p>
   <form method="post" enctype="multipart/form-data">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>File</label>
     <input type="file" name="file" required>
     <button type="submit" style="width:100%;margin-top:4px">Upload version</button>
   </form>
   <div class="warn" style="margin-top:16px">
-    File content is encrypted and checked for integrity. Maximum file size: 16 MB.
+    <b>V1:</b> the file is saved with its original name — unencrypted and unhashed.
   </div>
 </div>
 {% endblock %}
