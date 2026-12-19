@@ -5,7 +5,7 @@
   <div style="display:flex;justify-content:space-between;align-items:center">
     <h2>📂 Projects</h2>
     {% if user['role'] == 'freelancer' %}
-      <a class="btn" href="{{ url_for('new_project') }}">+ New Project</a>
+      <a class="btn" href="{{ url_for('projects.new_project') }}">+ New Project</a>
     {% endif %}
   </div>
   {% if projects %}
@@ -17,7 +17,7 @@
       <td><b>{{ p['title'] }}</b></td>
       <td>{{ p['freelancer'] }}</td>
       <td>{{ p['client'] }}</td>
-      <td><a class="btn btn-sm btn-secondary" href="{{ url_for('project_detail', pid=p['id']) }}">Open →</a></td>
+      <td><a class="btn btn-sm btn-secondary" href="{{ url_for('projects.project_detail', pid=p['id']) }}">Open →</a></td>
     </tr>
     {% endfor %}
   </table>

@@ -20,7 +20,7 @@ from flask import (
 
 from db import get_db, UPLOAD_FOLDER
 from crypto import (
-    encrypt_file, decrypt_file, sha256_bytes, sha256_file,
+    encrypt_bytes, decrypt_file, sha256_bytes,
     extension_allowed, check_magic, MAX_FILE_SIZE,
 )
 from audit import append_audit
@@ -85,8 +85,15 @@ def upload_version(fid):
         return redirect(url_for("auth.login"))
 
     # Only the project owner (freelancer) uploads new versions.
-    pid = _pid_of(fid)
-    if u["role"] != "freelancer":
+    conn = get_db()
+    project = conn.execute(
+        "SELECT p.id, p.freelancer_id FROM files f JOIN projects p ON p.id = f.project_id WHERE f.id = ?", (fid,)
+    ).fetchone()
+    conn.close()
+    if project is None:
+        abort(404)
+    pid = project["id"]
+    if u["role"] != "freelancer" or project["freelancer_id"] != u["id"]:
         return render_template("error.html", user=u, code=403,
                                message="Only the freelancer owner can upload versions."), 403
 
@@ -113,12 +120,10 @@ def upload_version(fid):
         # Random stored filename; original name never touches disk.
         stored_name = f"{uuid.uuid4().hex}.{ext}"
         tmp_path = os.path.join(UPLOAD_FOLDER, stored_name)
-        # Write the already-read bytes (f.read() above moved the stream to EOF,
-        # so f.save() would write nothing). Writing data directly is correct.
-        with open(tmp_path, "wb") as fh:
-            fh.write(data)
-
-        sha = encrypt_file(tmp_path, tmp_path)   # encrypt in place; returns plaintext sha256
+        # Encrypt in memory before writing to the application upload directory.
+        with open(tmp_path, "xb") as fh:
+            fh.write(encrypt_bytes(data))
+        sha = sha256_bytes(data)
 
         conn = get_db()
         max_ver = conn.execute(
