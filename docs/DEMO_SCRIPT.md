@@ -7,7 +7,7 @@
 - v1 → `main` branch
 - v2 → `v2-dev` branch
 
-**Test accounts (both versions):** `rabiya` / `talha` / `client1` / `client2` / `admin` — password `pass123`
+**Test accounts (both versions):** `rabiya` / `client1` / `admin` — password `pass123`
 
 ---
 
@@ -28,9 +28,9 @@ Open http://localhost:5000
 ### Attack 2 — IDOR (Insecure Direct Object Reference)
 1. Log in as **client1**, open a project, download the file.
 2. Note the download URL contains the file ID (e.g. `/files/1/download`).
-3. Log out. Log in as **client2**.
+3. Log out. Log in as **rabiya**.
 4. Visit the **same** download URL (`/files/1/download`).
-5. **Result (v1):** client2 downloads client1's file → IDOR vulnerability confirmed.
+5. **Result (v1):** rabiya downloads client1's file → IDOR vulnerability confirmed.
 
 ### Attack 3 — Plaintext Passwords
 1. Open the SQLite DB (`secure_review.db`) or inspect user storage.
@@ -62,7 +62,7 @@ Open http://localhost:5000
 
 ### Fix 2 — IDOR Blocked
 1. Log in as **client1**, download the assigned file → works (200).
-2. Log in as **client2**, try the **same** download URL.
+2. Log in as **rabiya**, try the **same** download URL.
 3. **Result (v2):** **403 Forbidden** — ownership check denies unassigned clients.
 
 ### Fix 3 — Passwords Hashed

@@ -169,4 +169,4 @@ The demo runs both versions locally on port 5000:
 
 Secure-Review v2 applies a complete security layer — covering the full CIA triad and mapping each mechanism to OWASP 2025 — while preserving all v1 workflow features. Two novel mechanisms (hash-chained Merkle-anchored audit log and content-bound HMAC approval) add tamper-evidence beyond standard hardening. All security and workflow tests pass, and the before/after demonstration clearly shows the impact of each fix.
 
-**Test accounts:** `rabiya` / `talha` / `client1` / `client2` / `admin` — password `pass123`.
+**Test accounts:** `rabiya`/ `client1`/ `admin` — password `pass123`.
