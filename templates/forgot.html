@@ -1,9 +1,22 @@
 {% extends "base.html" %}
-{% block title %}Secure-Review · Password recovery{% endblock %}
+{% block title %}Secure-Review · Forgot Password{% endblock %}
 {% block content %}
-<div class="card" style="max-width:480px;margin:40px auto">
-  <h2>Password recovery</h2>
-  <p>Self-service password recovery is not available until identity verification is configured. Contact your administrator through a verified channel.</p>
-  <p><a href="{{ url_for('auth.login') }}">Back to login</a></p>
+<div style="max-width:420px;margin:40px auto">
+  <div class="card">
+    <h2>🔑 Forgot password</h2>
+    <p class="muted" style="margin-bottom:18px">Enter your username and a new password to reset it.</p>
+    <form method="post">
+      <label>Username</label>
+      <input type="text" name="username" required autofocus>
+      <label>New password</label>
+      <input type="password" name="new_password" required>
+      <button type="submit" style="width:100%;margin-top:4px">Reset password</button>
+    </form>
+    <div class="warn" style="margin-top:16px">
+      <b>V1 (insecure):</b> this resets the password with <b>no verification</b> — anyone can reset any
+      account by just knowing the username. v2 would require email verification.
+    </div>
+    <p class="muted" style="margin-top:14px"><a href="{{ url_for('login') }}">← Back to login</a></p>
+  </div>
 </div>
 {% endblock %}

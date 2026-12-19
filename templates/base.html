@@ -165,18 +165,15 @@
         <span class="role-badge">{{ user['role'] }}</span>
         <a href="{{ url_for('home') }}">Home</a>
         {% if user['role'] == 'freelancer' %}
-          <a href="{{ url_for('projects.projects') }}">Projects</a>
+          <a href="{{ url_for('projects') }}">Projects</a>
         {% endif %}
         {% if user['role'] == 'admin' %}
-          <a href="{{ url_for('admin.admin') }}">Admin</a>
+          <a href="{{ url_for('admin') }}">Admin</a>
         {% endif %}
-        <form method="post" action="{{ url_for('auth.logout') }}" style="margin:0">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button type="submit" class="btn-sm">Logout · {{ user['username'] }}</button>
-        </form>
+        <a href="{{ url_for('logout') }}">Logout · {{ user['username'] }}</a>
       {% else %}
-        <a href="{{ url_for('auth.login') }}">Login</a>
-        <a href="{{ url_for('auth.register') }}">Register</a>
+        <a href="{{ url_for('login') }}">Login</a>
+        <a href="{{ url_for('register') }}">Register</a>
       {% endif %}
     </nav>
   </header>

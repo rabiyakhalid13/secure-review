@@ -6,7 +6,6 @@
     <h2>🔐 Sign in</h2>
     <p class="muted" style="margin-bottom:18px">Welcome back. Enter your credentials to continue.</p>
     <form method="post">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <label>Username</label>
       <input type="text" name="username" required autofocus>
       <label>Password</label>
@@ -14,10 +13,13 @@
       <button type="submit" style="width:100%;margin-top:4px">Sign in</button>
     </form>
     <p class="muted" style="text-align:center;margin-top:14px">
-      <a href="{{ url_for('auth.forgot_password') }}">Forgot your password?</a>
+      <a href="{{ url_for('forgot_password') }}">Forgot your password?</a>
     </p>
-
-    <p class="muted" style="margin-top:12px">No account? <a href="{{ url_for('auth.register') }}">Register</a></p>
+    <p class="muted" style="margin-top:14px">
+      Demo users — <b>rabiya</b> / <b>client1</b> / <b>admin</b> (password: <code>pass123</code>)
+    </p>
+    <p class="muted">Try the SQL-injection login: username = <code>' OR 1=1--</code></p>
+    <p class="muted" style="margin-top:12px">No account? <a href="{{ url_for('register') }}">Register</a></p>
   </div>
 </div>
 {% endblock %}
