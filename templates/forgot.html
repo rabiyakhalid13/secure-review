@@ -1,9 +1,17 @@
 {% extends "base.html" %}
 {% block title %}Secure-Review · Password recovery{% endblock %}
 {% block content %}
-<div class="card" style="max-width:480px;margin:40px auto">
-  <h2>Password recovery</h2>
-  <p>Self-service password recovery is not available until identity verification is configured. Contact your administrator through a verified channel.</p>
-  <p><a href="{{ url_for('auth.login') }}">Back to login</a></p>
+<div style="max-width:420px;margin:40px auto">
+  <div class="card">
+    <h2>🔑 Forgot your password?</h2>
+    <p class="muted" style="margin-bottom:18px">Enter the email you verified. We will send a one-time reset link that expires in 30 minutes.</p>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Email</label>
+      <input type="email" name="email" required autofocus placeholder="you@example.com">
+      <button type="submit" style="width:100%;margin-top:4px">Send reset link</button>
+    </form>
+    <p class="muted" style="margin-top:14px"><a href="{{ url_for('auth.login') }}">Back to sign in</a></p>
+  </div>
 </div>
 {% endblock %}
