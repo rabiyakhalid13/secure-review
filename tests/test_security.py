@@ -86,6 +86,12 @@ class SecurityTests(unittest.TestCase):
         row = self.query("SELECT * FROM users WHERE username='new'")[0]
         self.assertNotEqual(row["password"],self.password)
         self.assertTrue(verify_password(self.password,row["password"]))
+        # Email not verified yet: correct password still cannot sign in.
+        self.assertEqual(row["email_verified"],0)
+        self.assertEqual(self.login("new").status_code,200)
+        import mailer, re as _re
+        link = _re.search(r"http\S+/verify/\S+",mailer.SENT_MAIL[-1]["body"]).group(0)
+        self.assertEqual(self.client.get(link).status_code,302)
         response = self.login("new")
         self.assertEqual(response.status_code,302)
         cookie = response.headers["Set-Cookie"]
@@ -145,7 +151,9 @@ class SecurityTests(unittest.TestCase):
     def test_csrf_and_forgot_fail_closed(self):
         self.assertEqual(self.client.post("/login", data={"username":"owner","password":self.password}).status_code,400)
         before = self.query("SELECT password FROM users WHERE id=1")[0][0]
-        self.assertEqual(self.post("/forgot", {"username":"owner","password":"different-password"}).status_code,405)
+        # v1-style "type a username + new password" must NOT change anything:
+        # /forgot now only emails a reset link to the verified address.
+        self.assertEqual(self.post("/forgot", {"username":"owner","password":"different-password"}).status_code,302)
         self.assertEqual(self.query("SELECT password FROM users WHERE id=1")[0][0],before)
 
     def test_project_visibility(self):
