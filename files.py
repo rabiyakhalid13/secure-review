@@ -21,7 +21,7 @@ from flask import (
 from db import get_db, UPLOAD_FOLDER
 from crypto import (
     encrypt_bytes, decrypt_file, sha256_bytes,
-    extension_allowed, check_magic, MAX_FILE_SIZE,
+    extension_allowed, check_magic, MAX_FILE_SIZE, allowed_types_label,
 )
 from audit import append_audit
 from auth import current_user
@@ -105,7 +105,7 @@ def upload_version(fid):
 
         ext = os.path.splitext(f.filename)[1].lstrip(".").lower()
         if not extension_allowed(f.filename):
-            flash(f"File type .{ext or '?'} is not allowed.", "error")
+            flash(f"File type .{ext or '?'} is not allowed. Allowed: {allowed_types_label()}", "error")
             return redirect(url_for("files.upload_version", fid=fid))
 
         # Read + validate magic bytes before writing anything to disk.
@@ -140,7 +140,8 @@ def upload_version(fid):
         flash(f"Version {max_ver} uploaded (encrypted + SHA-256 recorded).", "success")
         return redirect(url_for("projects.project_detail", pid=pid))
 
-    return render_template("upload.html", user=u, fid=fid)
+    return render_template("upload.html", user=u, fid=fid,
+                           allowed=allowed_types_label())
 
 
 @files_bp.route("/files/<int:fid>/download")

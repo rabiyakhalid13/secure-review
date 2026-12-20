@@ -225,3 +225,5 @@ __marimo__/
 # Secure-Review project-specific
 *.db
 uploads/
+*.audit-head.json
+*.audit-head.json.tmp

@@ -9,8 +9,10 @@
     {% if user['role'] == 'freelancer' %}
       <a class="btn" href="{{ url_for('projects.new_project') }}">+ New Project</a>
       <a class="btn outline" href="{{ url_for('projects.projects') }}">My Projects</a>
+      <a class="btn outline" href="{{ url_for('service_requests.list_requests') }}">Client requests</a>
     {% elif user['role'] == 'client' %}
       <a class="btn" href="{{ url_for('projects.projects') }}">Review your drafts</a>
+      <a class="btn outline" href="{{ url_for('service_requests.new_request') }}">+ Request a service</a>
     {% else %}
       <a class="btn" href="{{ url_for('admin.admin') }}">Open Admin Panel</a>
     {% endif %}

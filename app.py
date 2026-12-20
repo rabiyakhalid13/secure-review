@@ -27,6 +27,7 @@ from auth import auth_bp, limiter, hash_password, current_user
 from projects import projects_bp
 from files import files_bp
 from admin import admin_bp
+from service_requests import requests_bp
 
 load_dotenv()
 
@@ -58,6 +59,7 @@ app.register_blueprint(auth_bp)
 app.register_blueprint(projects_bp)
 app.register_blueprint(files_bp)
 app.register_blueprint(admin_bp)
+app.register_blueprint(requests_bp)
 
 
 # ------------------------------------------------------------------ routes

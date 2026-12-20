@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Secure-Review · Service requests{% endblock %}
+{% block content %}
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <h2>🧾 {% if user['role'] == 'client' %}My service requests{% else %}Incoming service requests{% endif %}</h2>
+    {% if user['role'] == 'client' %}
+      <a class="btn" href="{{ url_for('service_requests.new_request') }}">+ Request a service</a>
+    {% endif %}
+  </div>
+  {% if reqs %}
+  <table>
+    <tr><th>Request</th><th>{% if user['role'] == 'client' %}Freelancer{% else %}Client{% endif %}</th><th>Status</th><th></th></tr>
+    {% for r in reqs %}
+    <tr>
+      <td><b>{{ r['title'] }}</b><br><span class="muted">{{ r['details'] }}</span></td>
+      <td>{{ r['other'] }}</td>
+      <td><span class="pill">{{ r['status'] }}</span></td>
+      <td style="white-space:nowrap">
+        {% if r['status'] == 'pending' and user['role'] == 'freelancer' %}
+          <form method="post" action="{{ url_for('service_requests.accept_request', rid=r['id']) }}" style="display:inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-sm">Accept</button>
+          </form>
+          <form method="post" action="{{ url_for('service_requests.decline_request', rid=r['id']) }}" style="display:inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-sm btn-danger">Decline</button>
+          </form>
+        {% elif r['status'] == 'pending' and user['role'] == 'client' %}
+          <form method="post" action="{{ url_for('service_requests.cancel_request', rid=r['id']) }}" style="display:inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-sm btn-secondary">Cancel</button>
+          </form>
+        {% elif r['status'] == 'accepted' and r['project_id'] %}
+          <a class="btn btn-sm btn-secondary" href="{{ url_for('projects.project_detail', pid=r['project_id']) }}">Open project →</a>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+    <p class="muted">No requests yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

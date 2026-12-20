@@ -216,6 +216,8 @@ def delete_project(pid):
                      f"(SELECT id FROM file_versions WHERE file_id IN ({marks}))", fids)
         conn.execute(f"DELETE FROM file_versions WHERE file_id IN ({marks})", fids)
         conn.execute(f"DELETE FROM files WHERE id IN ({marks})", fids)
+    # Keep the request history, just unlink it from the deleted project.
+    conn.execute("UPDATE service_requests SET project_id = NULL WHERE project_id = ?", (pid,))
     conn.execute("DELETE FROM projects WHERE id = ?", (pid,))
     conn.commit()
 
