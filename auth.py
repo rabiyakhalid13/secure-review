@@ -10,8 +10,12 @@ Owns (OWASP 2025 A07 Authentication Failures / A01 Broken Access Control):
   - RBAC: current_user() + require_role() decorator
   - registration / login / logout / forgot-password routes (as a Blueprint)
 
-Password recovery fails closed until identity-verified recovery is configured.
+Email ownership (added by Talha, see mailer.py):
+  - new accounts must click an emailed link before they can log in
+  - forgot-password sends a one-time, 30-minute reset link to the verified email
+  - responses never reveal whether an email/username exists (no enumeration)
 """
+import re
 import sqlite3
 import functools
 from datetime import datetime, timedelta
@@ -24,6 +28,7 @@ from flask_limiter import Limiter
 
 from db import get_db
 from audit import append_audit
+import mailer
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -34,6 +39,9 @@ limiter = Limiter(key_func=lambda: request.remote_addr, default_limits=["100 per
 LOCKOUT_THRESHOLD = 5
 LOCKOUT_MINUTES = 5
 SESSION_TIMEOUT_MINUTES = 30
+
+# Simple, strict email shape check (real ownership is proven by the email link).
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$")
 
 
 # ------------------------------------------------------------------ helpers
@@ -84,6 +92,17 @@ def current_user():
     return row
 
 
+def password_ok(password: str) -> bool:
+    """Same password rules everywhere: 10+ characters, max 72 bytes (bcrypt limit)."""
+    return len(password) >= 10 and len(password.encode("utf-8")) <= 72
+
+
+def _send_verification_link(user_id: int, email: str, username: str) -> None:
+    token = mailer.create_token(user_id, "verify")
+    link = url_for("auth.verify_email", token=token, _external=True)
+    mailer.send_verification(email, username, link)
+
+
 def require_role(*roles):
     """Decorator: redirect to login if not authenticated, 403 if wrong role."""
     def decorator(fn):
@@ -105,35 +124,46 @@ def require_role(*roles):
 def register():
     if request.method == "POST":
         username = request.form.get("username", "").strip()
-        email = request.form.get("email", "").strip()
+        email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
         role = request.form.get("role", "freelancer")
         # Never accept privileged roles from public registration.
         if role not in ("freelancer", "client"):
             flash("Invalid account role.", "error")
             return render_template("register.html"), 400
-        if not username or len(username) > 80 or not email or "@" not in email:
+        if (not username or len(username) > 80 or len(email) > 254
+                or not EMAIL_RE.match(email)):
             flash("Enter a valid username and email.", "error")
             return render_template("register.html"), 400
-        if len(password) < 10 or len(password.encode("utf-8")) > 72:
+        if not password_ok(password):
             flash("Use at least 10 characters and no more than 72 UTF-8 bytes.", "error")
             return render_template("register.html"), 400
 
         conn = get_db()
-        # Parameterized SQL — no injection.
+        # One account per email address.
+        if conn.execute("SELECT 1 FROM users WHERE lower(email) = ?", (email,)).fetchone():
+            conn.close()
+            flash("Username or email already in use.", "error")
+            return render_template("register.html"), 400
+        # Parameterized SQL — no injection. email_verified = 0 until the link is clicked.
         try:
             cur = conn.execute(
-                "INSERT INTO users (username, email, password, role) VALUES (?, ?, ?, ?)",
+                "INSERT INTO users (username, email, password, role, email_verified) "
+                "VALUES (?, ?, ?, ?, 0)",
                 (username, email, hash_password(password), role),
             )
             conn.commit()
-            append_audit(cur.lastrowid, "register", f"user:{cur.lastrowid}")
-            flash("User registered (password stored as a bcrypt hash).", "success")
-            return redirect(url_for("auth.login"))
+            uid = cur.lastrowid
         except sqlite3.IntegrityError:
-            flash("Username already exists.", "error")
+            flash("Username or email already in use.", "error")
+            return render_template("register.html"), 400
         finally:
             conn.close()
+        append_audit(uid, "register", f"user:{uid}")
+        _send_verification_link(uid, email, username)
+        flash("Account created. Check your email and click the link to activate it "
+              "before signing in.", "success")
+        return redirect(url_for("auth.login"))
     return render_template("register.html")
 
 
@@ -164,6 +194,14 @@ def login():
 
         # Identical error for unknown user vs. wrong password (A07).
         if row and verify_password(password, row["password"]):
+            # Correct password but email not yet confirmed: do not log in.
+            # (Only shown AFTER a correct password, so it leaks nothing to guessers.)
+            if not row["email_verified"]:
+                conn.close()
+                append_audit(row["id"], "login_unverified_email", username)
+                flash("Please verify your email first — open the link we sent you. "
+                      "Need a new link? Use 'Resend verification email' below.", "error")
+                return render_template("login.html")
             session.clear()
             session.permanent = True
             session["user_id"] = row["id"]
@@ -211,7 +249,92 @@ def logout():
     return redirect(url_for("home"))
 
 
-@auth_bp.route("/forgot", methods=["GET"])
+GENERIC_MAIL_MSG = ("If an account matches that email, we have sent it a link. "
+                    "Check your inbox (and spam folder).")
+
+
+@auth_bp.route("/verify/<token>")
+def verify_email(token):
+    row = mailer.check_token(token, "verify")
+    if row is None:
+        flash("This verification link is invalid, already used, or expired.", "error")
+        return redirect(url_for("auth.resend_verification"))
+    mailer.consume_token(row["id"])
+    conn = get_db()
+    conn.execute("UPDATE users SET email_verified = 1 WHERE id = ?", (row["user_id"],))
+    conn.commit()
+    conn.close()
+    append_audit(row["user_id"], "email_verified", f"user:{row['user_id']}")
+    flash("Email verified. You can sign in now.", "success")
+    return redirect(url_for("auth.login"))
+
+
+@auth_bp.route("/verify/resend", methods=["GET", "POST"])
+@limiter.limit("3 per minute", methods=["POST"])   # stop email flooding
+def resend_verification():
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        conn = get_db()
+        row = conn.execute(
+            "SELECT id, username, email FROM users WHERE lower(email) = ? AND email_verified = 0",
+            (email,),
+        ).fetchone()
+        conn.close()
+        if row:
+            _send_verification_link(row["id"], row["email"], row["username"])
+        flash(GENERIC_MAIL_MSG, "info")   # same answer either way (no enumeration)
+        return redirect(url_for("auth.login"))
+    return render_template("resend.html")
+
+
+@auth_bp.route("/forgot", methods=["GET", "POST"])
+@limiter.limit("3 per minute", methods=["POST"])
 def forgot_password():
-    # A username is not proof of ownership. Never change a password here.
+    """Send a one-time reset link to the account's VERIFIED email.
+
+    v1 let anyone reset any password by typing a username. Here only the person
+    who controls the inbox can reset it, and the page answers the same way
+    whether the email exists or not.
+    """
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        conn = get_db()
+        row = conn.execute(
+            "SELECT id, username, email FROM users WHERE lower(email) = ? AND email_verified = 1",
+            (email,),
+        ).fetchone()
+        conn.close()
+        if row:
+            token = mailer.create_token(row["id"], "reset")
+            link = url_for("auth.reset_password", token=token, _external=True)
+            mailer.send_password_reset(row["email"], row["username"], link)
+            append_audit(row["id"], "password_reset_requested", f"user:{row['id']}")
+        flash(GENERIC_MAIL_MSG, "info")
+        return redirect(url_for("auth.login"))
     return render_template("forgot.html")
+
+
+@auth_bp.route("/reset/<token>", methods=["GET", "POST"])
+@limiter.limit("10 per minute", methods=["POST"])
+def reset_password(token):
+    row = mailer.check_token(token, "reset")
+    if row is None:
+        flash("This reset link is invalid, already used, or expired.", "error")
+        return redirect(url_for("auth.forgot_password"))
+    if request.method == "POST":
+        password = request.form.get("password", "")
+        if not password_ok(password):
+            flash("Use at least 10 characters and no more than 72 UTF-8 bytes.", "error")
+            return render_template("reset.html", token=token), 400
+        mailer.consume_token(row["id"])          # one use only
+        conn = get_db()
+        conn.execute(
+            "UPDATE users SET password = ?, failed_attempts = 0, locked_until = NULL WHERE id = ?",
+            (hash_password(password), row["user_id"]),
+        )
+        conn.commit()
+        conn.close()
+        append_audit(row["user_id"], "password_reset", f"user:{row['user_id']}")
+        flash("Password changed. Sign in with your new password.", "success")
+        return redirect(url_for("auth.login"))
+    return render_template("reset.html", token=token)

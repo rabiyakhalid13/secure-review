@@ -32,6 +32,22 @@ administrator accounts separately. Self-registration cannot create admins.
 python app.py
 ```
 
+**Email verification.** New accounts must click an emailed link before they can
+sign in, and "Forgot password" emails a one-time reset link. With `SMTP_HOST`
+empty (the demo default) the email is printed in the terminal running
+`python app.py`: copy the link from there into the browser. To send real email,
+fill the `SMTP_*` values in `.env` (Gmail needs an App Password). Seeded demo
+accounts are already verified.
+
+**Clients can request work.** A client opens *Requests → Request a service*,
+picks a freelancer and describes the job; the freelancer accepts (a project is
+created automatically) or declines.
+
+**Fresh start / after pulling Talha's changes:** stop the app and delete
+`secure_review.db`, `secure_review.db.audit-head.json` and the `uploads/`
+folder once. The audit chain and approval signatures now use separate keyed
+HMACs, so data written by the older v2 build will not verify.
+
 Open http://127.0.0.1:5000. Create a project as its freelancer, assign the
 client, create a file entry, then upload a version. Sign in as the assigned
 client to download the version and record a review. The admin account can
@@ -52,7 +68,8 @@ python -m unittest discover -s tests -v
 Tests use temporary databases, uploaded files and generated test keys, with
 CSRF enabled. No real accounts or existing data are needed.
 
-See [STRIDE threat analysis](docs/STRIDE_Threat_Analysis.md) for threats, controls,
+See [CIA & OWASP 2025 mapping](docs/CIA_OWASP_Mapping.md) and
+[STRIDE threat analysis](docs/STRIDE_Threat_Analysis.md) for threats, controls,
 test coverage and known limitations. The intentionally vulnerable `main`
 branch is not part of this change. This is a coursework demonstration, not a
 production security certification. For a real HTTPS deployment set

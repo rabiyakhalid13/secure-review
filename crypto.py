@@ -6,6 +6,7 @@ Implements (OWASP 2025 A04 Cryptographic Failures mitigations):
   - AES-256-GCM authenticated encryption at rest  (Confidentiality)
   - SHA-256 per-version integrity hashing          (Integrity)
   - magic-byte file-type validation                 (Injection / file-upload safety)
+  - HKDF key separation: one sub-key per purpose     (no key reuse)
   - ENCRYPTION_KEY loaded from .env (never hardcoded)
 
 Design note: the project plan specifies AES-256-GCM from the `cryptography`
@@ -19,6 +20,8 @@ import secrets
 from dotenv import load_dotenv
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 load_dotenv()
 
@@ -102,24 +105,50 @@ def hmac_verify(key: bytes, message: str, signature: str) -> bool:
     return hmac.compare_digest(hmac_sign(key, message), signature)
 
 
+# ------------------------------------------------------------------ key separation
+# One master key lives in .env. We never use the SAME key for two different jobs,
+# so we derive a separate sub-key for each purpose with HKDF-SHA256.
+# (If one sub-key were ever misused, the others stay independent.)
+def derive_subkey(purpose: str) -> bytes:
+    """Derive a 32-byte sub-key for one purpose, e.g. "audit-chain"."""
+    return HKDF(
+        algorithm=hashes.SHA256(), length=32, salt=None,
+        info=f"secure-review:{purpose}".encode("utf-8"),
+    ).derive(ENCRYPTION_KEY)
+
+
 # ------------------------------------------------------------------ magic bytes
-# Expected leading bytes per file type, used to validate uploads (OWASP A05).
+# Uploads are checked twice: the extension must be on the allow-list AND the
+# first bytes of the file ("magic bytes") must match that type. A renamed
+# script.exe -> logo.png is rejected because its bytes do not start like a PNG.
+#
+# Each type maps to a list of (offset, expected_bytes) signatures; the file is
+# accepted if ANY signature matches.
 MAGIC_BYTES = {
-    "png":  b"\x89PNG\r\n\x1a\n",
-    "jpg":  b"\xff\xd8\xff",
-    "jpeg": b"\xff\xd8\xff",
-    "gif":  b"GIF87a",
-    "gif89a": b"GIF89a",
-    "pdf":  b"%PDF",
-    "webp": b"RIFF",
-    "txt":  b"",   # no fixed header; accept any text
-    "docx": b"PK\x03\x04",   # zip container
-    "xlsx": b"PK\x03\x04",
+    # images
+    "png":  [(0, b"\x89PNG\r\n\x1a\n")],
+    "jpg":  [(0, b"\xff\xd8\xff")],
+    "jpeg": [(0, b"\xff\xd8\xff")],
+    "gif":  [(0, b"GIF87a"), (0, b"GIF89a")],      # both GIF versions
+    "webp": [(8, b"WEBP")],                         # RIFF....WEBP (not WAV/AVI)
+    # design files
+    "pdf":  [(0, b"%PDF")],
+    "ai":   [(0, b"%PDF"), (0, b"%!PS-Adobe")],     # Illustrator = PDF (or old PostScript)
+    "psd":  [(0, b"8BPS")],                         # Photoshop
+    # video / audio drafts (ISO media: "ftyp" box at byte 4)
+    "mp4":  [(4, b"ftyp")],
+    "mov":  [(4, b"ftyp"), (4, b"moov"), (4, b"wide"), (4, b"mdat")],
+    "mp3":  [(0, b"ID3"), (0, b"\xff\xfb"), (0, b"\xff\xf3"), (0, b"\xff\xf2")],
+    # office documents (ZIP container)
+    "docx": [(0, b"PK\x03\x04")],
+    "xlsx": [(0, b"PK\x03\x04")],
+    "pptx": [(0, b"PK\x03\x04")],
+    # plain text has no header: checked separately in check_magic()
+    "txt":  [],
 }
 
-ALLOWED_EXTENSIONS = {
-    ".png", ".jpg", ".jpeg", ".gif", ".pdf", ".webp", ".txt", ".docx", ".xlsx",
-}
+# Deliberately NOT allowed: .svg/.html (can carry JavaScript), .exe/.zip/.js etc.
+ALLOWED_EXTENSIONS = {f".{ext}" for ext in MAGIC_BYTES}
 
 MAX_FILE_SIZE = 16 * 1024 * 1024  # 16 MB
 
@@ -130,11 +159,22 @@ def extension_allowed(filename: str) -> bool:
 
 
 def check_magic(data: bytes, ext: str) -> bool:
-    """Return True if `data` starts with the magic bytes for `ext`.
-
-    A blank magic (e.g. txt) is treated as always valid for that extension.
-    """
-    magic = MAGIC_BYTES.get(ext.lower(), b"")
-    if magic == b"":
+    """Return True if the file's bytes really match the declared type `ext`."""
+    ext = ext.lower()
+    if ext not in MAGIC_BYTES:
+        return False                      # unknown type: fail closed
+    if ext == "txt":
+        # Text must decode as UTF-8 and contain no NUL bytes (binary files do).
+        if b"\x00" in data:
+            return False
+        try:
+            data.decode("utf-8")
+        except UnicodeDecodeError:
+            return False
         return True
-    return data.startswith(magic)
+    return any(data[off:off + len(sig)] == sig for off, sig in MAGIC_BYTES[ext])
+
+
+def allowed_types_label() -> str:
+    """Human-readable list for the upload page, e.g. ".ai, .docx, ..."."""
+    return ", ".join(sorted(ALLOWED_EXTENSIONS))
