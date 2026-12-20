@@ -96,7 +96,9 @@ check("client1 approval recorded (302)", ra2.status_code == 302, f"got {ra2.stat
 print("\n== Innovation A (hash-chained audit log) ==")
 ad = requests.Session(); login(ad, "admin", "pass123")
 rp = ad.get(BASE + "/admin")
-check("admin audit verification shows OK", "OK" in rp.text, "chain + anchors verified")
+check("admin audit verification shows OK",
+      "Verified:" in rp.text and "Integrity failures" not in rp.text,
+      "chain + anchors verified")
 
 print("\n==== SUMMARY ====")
 print(f"{sum(results)}/{len(results)} checks passed")
